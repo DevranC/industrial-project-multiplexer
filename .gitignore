@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# per-PC files
+startup.json
+.claude/settings.local.json
+
+# measurement data (kept out of the code history; remove a line to track it)
+alltest/
+shortcal/
+*.csv
+calibration*.json
