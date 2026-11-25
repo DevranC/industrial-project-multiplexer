@@ -190,7 +190,7 @@ class WiringTestMixin:
         return "unused"
 
     def pt_start(self):
-        if self.sc_run or self.at_run or self.wt_run:
+        if self.sc_run or self.at_run or self.wt_run or self.et_run:
             self.log("Wait for the running test to finish.", "err")
             return
         if not self.link.ser:
@@ -200,6 +200,7 @@ class WiringTestMixin:
             self.send("x")
             self.scanning = False
         self.pt_sum.setText("Running…")
+        self.pt_result = None                       # True / False once the Arduino answered
         QTimer.singleShot(250, lambda: self.send("pintest"))
         QTimer.singleShot(6000, lambda: self.pt_sum.text() == "Running…" and self.pt_sum.setText(
             f"<span style='color:{RED}'>No answer to 'pintest' — upload the new mux_test.ino "
@@ -219,6 +220,7 @@ class WiringTestMixin:
         if pu is None or len(low) != 16 or len(high) != 16 or any(v < 0 for v in [pu, *low.values()]):
             self.pt_sum.setText(f"<span style='color:{RED}'>Incomplete answer from the Arduino "
                                 "(MCP23017 not answering?).</span>")
+            self.pt_result = False
             return
         out_only = {7, 15}          # GPA7 / GPB7: output-only on current MCP23017 parts, input reads are not valid
         bit = lambda w, p: (w >> p) & 1
@@ -252,6 +254,7 @@ class WiringTestMixin:
                 if c == 2:
                     it.setForeground(QColor(GREEN if ok else (RED if role != "unused" else ORANGE)))
                 self.pt_table.setItem(p, c, it)
+        self.pt_result = not bad_used
         if bad_used:
             self.pt_sum.setText(f"<span style='color:{RED}'><b>{bad_used} used pin(s) have a problem</b></span> — "
                                 "see the table. A short between two lines makes both muxes pick wrong channels.")
@@ -267,7 +270,7 @@ class WiringTestMixin:
         if self.wt_run:
             self.wt_abort("stopped by user")
             return
-        if self.sc_run or self.at_run or self.sweep_rid:
+        if self.sc_run or self.at_run or self.sweep_rid or self.et_run:
             self.log("Wait for the running test / sweep to finish.", "err")
             return
         if not self.link.ser or not self.ad_connected:
@@ -287,6 +290,7 @@ class WiringTestMixin:
             self.scanning = False
         self.cont_cb.setChecked(False)
         self.wt_run = {"i": 1, "j": 1, "mag": {}, "p": p, "thr": thr, "t0": time.time()}
+        self.wt_result = None                       # True / False when the test ends
         self.wt_table.clearContents()
         self.wt_prog.setRange(0, 256)
         self.wt_prog.setValue(0)
@@ -375,6 +379,7 @@ class WiringTestMixin:
         if not self.wt_run:
             return
         self.wt_run = None
+        self.wt_result = False
         if self.sweep_rid:
             try:
                 self.bridge.call("stop")
@@ -428,6 +433,12 @@ class WiringTestMixin:
                     best = (cost, miss, na, nb, ca, cb)
         _, miss, na, nb, ca, cb = best
         lines = []
+        self.wt_result = na == "OK" and nb == "OK" and miss == 0
+        _pred = lambda i, j: ca[i - 1] is not None and ca[i - 1] == cb[j - 1]
+        self.wt_detail = {"addr_ok": na == "OK" and nb == "OK", "mux_a": na, "mux_b": nb, "mag": dict(mag),
+                          "nopath": [c for c in range(1, 17) if _pred(c, c) and not sig[(c, c)]],
+                          "extra": [(i, j) for i in range(1, 17) for j in range(1, 17)
+                                    if sig[(i, j)] and not _pred(i, j)]}
         if na == "OK" and nb == "OK" and miss == 0:
             lines.append(f"<span style='color:{GREEN}'><b>All address lines and switch paths OK</b></span> — "
                          "every Si connects only to Si.")

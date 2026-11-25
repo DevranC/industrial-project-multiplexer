@@ -11,3 +11,5 @@ alltest/
 shortcal/
 *.csv
 calibration*.json
+electrode_test/
+electrode_map.json

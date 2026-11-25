@@ -133,7 +133,7 @@ class ShortCalMixin:
 
     def sc_precheck(self, title):
         """Common checks for ShortCal and the drift check -> (sig, limits) or None."""
-        if self.sweep_rid or self.wt_run:
+        if self.sweep_rid or self.wt_run or self.et_run:
             self.log("Wait for the current sweep / test to finish.", "err")
             return None
         if not self.link.ser:

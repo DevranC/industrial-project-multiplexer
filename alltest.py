@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from config import APP_DIR, BLUE, GREEN, GREY, ORANGE, RED, e_to_s
+from eidors_export import write_eidors
 from calibration import num
 from widgets import Dot, button, card, row
 
@@ -204,7 +205,7 @@ class AllTestMixin:
         tick()
 
     def at_start(self, check_only=False):
-        if self.at_run or self.sc_run or self.sweep_rid or self.wt_run:
+        if self.at_run or self.sc_run or self.sweep_rid or self.wt_run or self.et_run:
             self.log("Something is already running — wait or stop it first.", "err")
             return
         ne = self.at_elec.value()
@@ -521,6 +522,12 @@ class AllTestMixin:
                     "middle_frequency_Hz": fs[mid], "reciprocity": recip, "worst_reciprocity": worst}
             with open(os.path.join(folder, "settings.json"), "w", encoding="utf-8") as fh:
                 json.dump(meta, fh, indent=1)
+            try:                                       # EIDORS-ready copy (see eidors_tools/README.txt)
+                write_eidors(folder, n, fs, [{p: stats[p][0][0] for p in done}],
+                             {"test": "All Test", "time": r["time"], "hardware": meta["hardware"],
+                              "shortcal_applied": meta["shortcal"]["applied"]})
+            except (OSError, ValueError) as ex:
+                self.log(f"EIDORS export failed: {ex}", "err")
         except OSError as ex:
             QMessageBox.warning(self, "All Test", f"Could not save the results:\n{ex}")
             self.at_refresh()

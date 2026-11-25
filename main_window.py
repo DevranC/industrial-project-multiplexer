@@ -31,9 +31,10 @@ from widgets import Dot, MuxCard, button, card, row
 from shortcal import ShortCalMixin
 from alltest import AllTestMixin
 from wiringtest import WiringTestMixin
+from electrodetest import ElectrodeTestMixin
 
 
-class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
+class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Impedance Test Panel — MCP23017 · ADG1606 · AD5933")
@@ -67,6 +68,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         self.at_last_dir = None
         self.status_flag = None   # result of the last "status" command: ok / fail / mismatch
         self.wt_run = None        # Wiring Test (address-line matrix) in progress
+        self.et_run = None        # Electrode Test run in progress
         self.pt_lines = None      # collected "PT ..." lines of a running MCP pin test
         self.mux_err = 0          # counts mux write failures reported by the Arduino
         self.cli = None
@@ -101,6 +103,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         self.tabs.addTab(self.build_ad_page(), "AD5933 Impedance")
         self.tabs.addTab(self.build_alltest_page(), "All Test")
         self.tabs.addTab(self.build_wiring_page(), "Wiring Test")
+        self.tabs.addTab(self.build_electrode_page(), "Electrode Test")
         self.tabs.currentChanged.connect(lambda *_: self.at_refresh())
 
         split = QSplitter(Qt.Vertical)
@@ -558,6 +561,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         self.top_ad.set("AD5933 connected" if self.ad_connected else "AD5933 offline",
                         GREEN if self.ad_connected else GREY)
         self.at_refresh()
+        if hasattr(self, "et_opts"):
+            self.et_refresh()
 
     # ================================================================== Arduino / mux
     def refresh_ports(self):
@@ -691,8 +696,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
                 self.mux_cards[m].show_state(self.ch[m])
 
     def mux_select(self, m, ch):
-        if self.sc_run or self.at_run or self.wt_run:
-            self.log("ShortCal / All Test / Wiring Test is running — the muxes are under its control.", "err")
+        if self.sc_run or self.at_run or self.wt_run or self.et_run:
+            self.log("ShortCal / All Test / Wiring Test / Electrode Test is running — the muxes are under its control.", "err")
             self.mux_cards[m].show_state(self.ch[m])
             return
         if self.scanning and self.link.ser and not self.busy_build:
@@ -932,6 +937,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         if p["start"] + p["points"] * p["delta"] > p["mclk"] / 4 * 0.999:
             QMessageBox.warning(self, "Sweep parameters", "The sweep goes above MCLK/4 — reduce the range.")
             return None
+        if getattr(self, "et_run", None) and self.et_run.get("override"):
+            p.update(self.et_run["override"])           # Electrode Test single-frequency mode
         return p
 
     def update_range_lbl(self):
@@ -1087,7 +1094,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
     def start_sweep(self, kind):
         if self.sweep_rid:
             return
-        if (self.sc_run and kind != "short") or (self.at_run and kind not in ("short", "pair")) or self.wt_run:
+        if ((self.sc_run and kind != "short") or (self.at_run and kind not in ("short", "pair")) or self.wt_run
+                or (self.et_run and kind != "elec")):
             self.log("ShortCal is running — wait for it to finish or stop it.", "err")
             return
         p = self.sweep_settings()
@@ -1161,6 +1169,9 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         if kind == "pair":
             self.sweep_lbl.setText(f"All Test E{self.sweep_elec[0]} → E{self.sweep_elec[1]}")
             return
+        if kind == "elec":
+            self.sweep_lbl.setText(f"Electrode Test E{self.sweep_elec[0]} → E{self.sweep_elec[1]}")
+            return
         self.sweep_lbl.setText("Calibrating…" if kind == "cal" else "Measuring…")
         self.log(("Calibration" if kind == "cal" else "Measurement") + " sweep started.", "ad")
 
@@ -1170,9 +1181,9 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         pt = {"f": f, "re": re_, "im": im, "mag": mag, "raw": raw}
         self.points.append(pt)
         self.progress.setValue(k + 1)
-        pre = f"{'Drift check' if self.sc_run.get('mode') == 'drift' else 'ShortCal'} E{self.sc_run['k']} · {self.sc_run['rep'] + 1}/{self.sc_run['N']} · " if self.sc_run else             f"All Test E{self.sweep_elec[0]} → E{self.sweep_elec[1]} · " if self.sweep_kind == "pair" else ""
+        pre = f"{'Drift check' if self.sc_run.get('mode') == 'drift' else 'ShortCal'} E{self.sc_run['k']} · {self.sc_run['rep'] + 1}/{self.sc_run['N']} · " if self.sc_run else             f"All Test E{self.sweep_elec[0]} → E{self.sweep_elec[1]} · " if self.sweep_kind == "pair" else             f"Electrode Test E{self.sweep_elec[0]} → E{self.sweep_elec[1]} · " if self.sweep_kind == "elec" else ""
         self.sweep_lbl.setText(f"{pre}{k + 1} / {self.sweep_params['points'] + 1} · {f:,.6g} Hz")
-        if self.sweep_kind in ("measure", "short", "pair"):
+        if self.sweep_kind in ("measure", "short", "pair", "elec"):
             self.add_point_views(pt)
         else:
             self.ch_raw["s"][0].append(f, re_)
@@ -1183,7 +1194,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
     def add_point_views(self, pt):
         gf, z, ph = self.apply_cal(pt["f"], pt["mag"], pt["raw"])
         pt.update(gf=gf, zr=z, phr=ph)                 # zr/phr = gain factor only (before ShortCal and tare)
-        corr = self.sc_corr(pt["f"]) if self.sweep_kind in ("measure", "pair") else None
+        corr = self.sc_corr(pt["f"]) if self.sweep_kind in ("measure", "pair", "elec") else None
         if corr is not None and math.isfinite(z):
             zc = complex(z * math.cos(math.radians(ph)), z * math.sin(math.radians(ph))) - corr
             z, ph = abs(zc), math.degrees(math.atan2(zc.imag, zc.real))
@@ -1260,6 +1271,9 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         if kind == "pair":
             self.at_sweep_done(pts, stopped)
             return
+        if kind == "elec":
+            self.et_sweep_done(pts, stopped)
+            return
         if kind == "measure" and self.verify_pending is not None:
             expect, self.verify_pending = self.verify_pending, None
             if not stopped:
@@ -1295,6 +1309,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         self.cont_cb.setChecked(False)
         if self.wt_run:
             self.wt_abort("stopped by user")
+        if self.et_run:
+            self.et_abort("stopped by user")
         if self.at_run:
             self.at_abort("stopped by user")
         if self.sc_run:
@@ -1434,6 +1450,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
             "sc_smooth": self.sc_smooth_cb,
             "verify_ohm": self.e_verify,
             "at_sweeps": self.at_reps, "at_wait": self.at_wait, "at_shortcal_first": self.at_sc_cb,
+            "et_freq": self.et_freq, "et_samples": self.et_avg, "et_repeats": self.et_reps, "et_wait": self.et_wait,
+            "et_skip_k": self.et_k, "et_single": self.et_single,
         }
 
     def get_settings(self):
@@ -1450,6 +1468,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
         out["hardware"] = self.sc_hw.currentText()
         out["port"] = self.port_name()
         out["tab"] = self.tabs.currentIndex()
+        out["et_pattern"] = self.et_pattern()
         return out
 
     def apply_settings(self, d):
@@ -1466,7 +1485,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
                 elif isinstance(wdg, QSpinBox):
                     wdg.setValue(int(v))
                 elif isinstance(wdg, QRadioButton):
-                    (wdg if v else {self.clk_int: self.clk_ext, self.cal_multi: self.cal_mid}[wdg]).setChecked(True)
+                    (wdg if v else {self.clk_int: self.clk_ext, self.cal_multi: self.cal_mid,
+                             self.et_single: self.et_sweep_rb}[wdg]).setChecked(True)
                 else:
                     wdg.setChecked(bool(v))
             except (ValueError, TypeError, KeyError):
@@ -1478,6 +1498,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, QMainWindow):
                     self.port_cb.setCurrentIndex(i)
         if d.get("hardware"):
             self.sc_hw.setCurrentText(str(d["hardware"]))
+        if d.get("et_pattern"):
+            self.et_set_pattern(d["et_pattern"])
         if isinstance(d.get("tab"), int):
             self.tabs.setCurrentIndex(d["tab"])
         self.update_cal_fields()
