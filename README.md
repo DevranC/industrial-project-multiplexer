@@ -4,8 +4,8 @@ Test bench and control software for a 16-electrode saline tank. Two analog multi
 electrodes to an AD5933 impedance converter, so every electrode pair can be measured automatically. From
 these measurements the software produces a difference image of the tank and exports the data for EIDORS.
 
-This repository covers the **breadboard test setup** we used to bring up and verify the system before moving
-to the PCB.
+This repository currently covers the **breadboard test setup** we used to bring up and verify the system;
+the PCB design will be added to the documentation as it progresses.
 
 > **Project:** [project / course name] · **Team:** [names] · **Supervisor:** [name] · **Institution:** [university]
 
@@ -32,7 +32,7 @@ conductive (red), and a plastic rod placed at electrode 5 is found next to elect
 
 ![Image tab with real measurements](docs/gifs/4_image_tab_real_data.gif)
 
-Details and numbers: [docs/testing.md](docs/testing.md).
+Details and numbers: [chapter 7](docs/testing.md).
 
 ## Getting started
 
@@ -45,15 +45,25 @@ Details and numbers: [docs/testing.md](docs/testing.md).
 4. Connect the Arduino and the AD5933, calibrate the gain factor on the **AD5933 Impedance** tab, then follow
    the steps on the **Electrode Test** tab.
 
-The full measurement procedure is in [docs/testing.md](docs/testing.md).
+The full measurement procedure is in [chapter 7](docs/testing.md).
 
 ## Documentation
 
-| Document | Contents |
+The full documentation is in [docs/](docs/README.md):
+
+| # | Chapter |
 |---|---|
-| [docs/hardware.md](docs/hardware.md) | Components, wiring tables, signal path, assembly and soldering notes, problems we ran into |
-| [docs/software.md](docs/software.md) | Installation, the app tab by tab, calibration chain, data files, image reconstruction, EIDORS |
-| [docs/testing.md](docs/testing.md) | Step-by-step tank test, first results, tips for better images |
+| 1 | [System overview](docs/overview.md) |
+| 2 | [Test bench hardware](docs/hardware.md) |
+| 3 | [PCB design](docs/pcb-design.md) *(in progress)* |
+| 4 | [Arduino firmware](docs/firmware.md) |
+| 5 | [Control software](docs/software.md) |
+| 6 | [Calibration](docs/calibration.md) |
+| 7 | [Tank measurements](docs/testing.md) |
+| 8 | [Data formats](docs/data-formats.md) |
+| 9 | [Troubleshooting](docs/troubleshooting.md) |
+
+A printable report of the test-bench phase: [docs/report.pdf](docs/report.pdf).
 
 ## Repository layout
 

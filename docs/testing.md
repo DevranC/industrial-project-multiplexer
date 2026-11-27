@@ -1,7 +1,8 @@
-# Tank test
+# 7. Tank measurements
 
 This is the procedure we use for a measurement in the saline tank, followed by the results of the first
-test session (25 November 2026).
+test session (25 November 2026). Background on each calibration step is in [chapter 6](calibration.md); if
+something does not work, see [chapter 9](troubleshooting.md).
 
 ## Procedure
 

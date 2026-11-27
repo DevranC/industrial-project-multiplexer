@@ -1,8 +1,8 @@
-# Test hardware
+# 2. Test bench hardware
 
 This page describes the breadboard test bench. The final project uses a PCB with the same signal path; the
 PCB uses a different MCP23017 pin order, so the bit tables in the software have to be changed when switching
-to it (see [Moving to the PCB](#moving-to-the-pcb)).
+to it (see [chapter 3](pcb-design.md)).
 
 ## Overview
 
@@ -117,17 +117,14 @@ VOUT/VIN wires short and fixed: a loose contact here shifts every measurement by
 
 ## Problems we ran into
 
-| Symptom | Cause | How it was found |
-|---|---|---|
-| S5–S8 behave like S1–S4 | A2 of one multiplexer not connected (stuck low) | Address-line test: "MUX B A2 stuck LOW" |
-| S9–S16 behave like S1–S8 | A3 wire not connected | Address-line test, multimeter continuity to the MCP pin |
-| Two address lines move together | Short between GPA4 and GPB3 on the breadboard | MCP pin test; fixed by moving A2 to GPB4 |
-| One channel dead | Solder bridge S8 ↔ VSS under the TSSOP pin | Address-line test + continuity check on the bare adapter |
-| One channel noisy, results change between runs | Loose breadboard contact on an S pin | ShortCal flags it as "noisy / unstable" |
-| MCP23017 stops answering at random | Loose SDA/SCL contact, RESET not tied | `status` command; tie RESET high, reseat the wires |
-| All impedances shift by ~1.5 Ω between two calibrations | Contact in the common AD5933 ↔ D path | Drift check in ShortCal |
+The faults we met while building the bench (open address lines, a short between two MCP23017 outputs, a
+solder bridge under a TSSOP pin, loose contacts) and how each was found are collected in
+[chapter 9](troubleshooting.md).
 
 ## Moving to the PCB
+
+See [chapter 3](pcb-design.md) for the PCB. In short:
+
 
 The PCB keeps the signal path and the electrode map but uses a different MCP23017 pin order (for example
 GPA3 = EN, GPA4–GPA7 = A0–A3). Update `MUX` in `config.py` and `MUXA_BITS` / `MUXB_BITS` in

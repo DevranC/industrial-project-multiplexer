@@ -1,4 +1,4 @@
-# Software
+# 5. Control software
 
 The control software is a desktop application written in Python with PySide6 (Qt). It runs the whole
 measurement chain: it selects electrodes through the Arduino, drives the AD5933, calibrates the signal path,
@@ -155,7 +155,8 @@ twice. `calibration.py`, `electrodes.py` and `reconstruct.py` contain no GUI cod
 
 ### Arduino sketch
 
-`mux_test/mux_test.ino` accepts text commands (115200 baud, newline):
+`mux_test/mux_test.ino` accepts text commands (115200 baud, newline); the full protocol is in
+[chapter 4](firmware.md):
 
 | Command | Action |
 |---|---|
@@ -177,17 +178,8 @@ read each point and repeat/increment.
 
 ### Calibration chain
 
-Every measured point goes through three steps:
-
-1. **Gain factor.** A known resistor (here 50 Ω) between VOUT and VIN gives
-   GF = 1 / (Z_cal · |DFT|); afterwards |Z| = 1 / (GF · |DFT|).
-2. **ShortCal.** Both multiplexers select the same electrode k, so only the two switch on-resistances and the
-   wiring are measured: Z₀(k). A measurement between electrodes i and j is corrected in the complex domain:
-   Z = Z_meas − (Z₀(i) + Z₀(j)) / 2. N sweeps are averaged per electrode; sweeps far from the median are
-   dropped, and the table is smoothed over frequency. Each table is saved with the hardware tag and all AD5933
-   settings and is only applied when they match.
-3. **Drift check.** Re-measures E1 and the last electrode and compares them with the table. A common shift
-   (for example a contact in the AD5933 ↔ D path) can be removed without a full ShortCal.
+Gain factor → ShortCal → (tare) for every point, plus the drift check and the empty-tank reference for
+imaging. The details, formulas and typical values are in [chapter 6](calibration.md).
 
 ### Difference image
 
@@ -198,31 +190,14 @@ Every measured point goes through three steps:
 - interpretation: the connected region above half of the image peak gives area, centroid and second moments,
   hence an equivalent size, the position and the elongation. EIT images are blurred, so sizes are rough.
 
-## Data files
+## Data files and EIDORS
 
-| Path | Contents |
-|---|---|
-| `shortcal/shortcal_<hw>_<time>.json` | ShortCal tables with settings |
-| `electrode_test/measurements/<time>_<description>_n16_<pattern>/` | `data.csv`, `settings.json`, `image.png`, `eidors/` |
-| `electrode_test/references/<pattern…>/<time>/` | empty-tank references, same format |
-| `electrode_test/position_check_<time>_n16.csv` | raw saline-order data, found order, contact estimates |
-| `electrode_map.json` | electrode order in use (position → wire electrode) |
-| `alltest/<time>_<hw>_n<count>/` | All Test results |
-
-`data.csv` has one row per pair and frequency: positions, wire electrodes, |Z|, phase, R and X. `settings.json`
-records everything needed to repeat the run (pattern, frequency, mapping, gain factor, ShortCal table, reference).
-
-## EIDORS
-
-Each run contains an `eidors/` folder with `eidors_meas.csv`, `eidors_info.json`, `load_eidors.m`,
-`example_difference.m` and, when a reference was used, a `reference/` copy of it. In MATLAB or Octave:
+Every run is saved with its raw data, all settings, the reference used and an EIDORS export with a
+MATLAB/Octave loader. The folder layout and every column are described in [chapter 8](data-formats.md).
+To open a run in EIDORS:
 
 ```matlab
 run('C:\path\to\eidors\startup.m')
 cd('...\electrode_test\measurements\<run>\eidors')
 example_difference
 ```
-
-`load_eidors` builds `fwd_model.stimulation` with one pattern per pair (`stim_pattern` +1 A / −1 A at the two
-electrodes, `meas_pattern` +1 / −1 at the same electrodes) and a data object whose `meas(k)` belongs to
-`stimulation(k)`. The two directions of a pair are averaged, so 16 electrodes give 120 measurements.
