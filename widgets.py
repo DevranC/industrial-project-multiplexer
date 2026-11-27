@@ -9,8 +9,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QTabBar, QVBoxLayout, QWidget,
 )
 
-from config import GREEN, GREY, MUX, SIG_NAMES, S_PIN, s_to_e
-from hardware import port_value
+from config import GREEN, GREY, MUX_PINS, SIG_NAMES, S_PIN, mcp_name, mux_word, s_to_e
 
 
 QSS = """
@@ -190,15 +189,15 @@ class MuxCard(GlassFrame):
     def __init__(self, name, win):
         super().__init__()
         self.name, self.win = name, win
-        cfg = MUX[name]
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16 + GLASS_PAD, 14 + GLASS_PAD, 16 + GLASS_PAD, 14 + GLASS_PAD)
         lay.setSpacing(10)
 
         head = QLabel(f"Multiplexer {name}")
         head.setObjectName("cardTitle")
-        sub = QLabel(f"ADG1606 · MCP23017 port {name}")
+        sub = QLabel()
         sub.setObjectName("cardSub")
+        self.sub = sub
         self.state = QLabel()
         lay.addWidget(row(head, None, self.state))
         lay.addWidget(sub)
@@ -222,7 +221,7 @@ class MuxCard(GlassFrame):
         g.setSpacing(6)
         self.pills = []
         for i, s in enumerate(SIG_NAMES):
-            p = Pill(s, f"{cfg['port']}{cfg['bits'][i]}")
+            p = Pill(s, mcp_name(MUX_PINS[name][i]))
             g.addWidget(p)
             self.pills.append(p)
         lay.addWidget(pills)
@@ -230,21 +229,39 @@ class MuxCard(GlassFrame):
         self.info.setObjectName("hint")
         self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.info)
-        self.show_state(0)
+        self.refresh_pins()
+
+    def refresh_pins(self):
+        """Labels follow the pin map (Pin settings)."""
+        pins = MUX_PINS[self.name]
+        ports = sorted({"A" if p < 8 else "B" for p in pins})
+        self.sub.setText(f"ADG1606 · MCP23017 port{'s' if len(ports) > 1 else ''} {' + '.join(ports)}")
+        for p, pin in zip(self.pills, pins):
+            p.setText(f"{p.text().split(chr(10))[0]}\n{mcp_name(pin)}")
+        self.show_state(self.combo.currentData() or 0)
+
+    def port_text(self, val):
+        """The port byte(s) this mux uses, as written to the MCP23017."""
+        pins = MUX_PINS[self.name]
+        out = []
+        for port, shift in (("GPA", 0), ("GPB", 8)):
+            if any((p >= 8) == (shift == 8) for p in pins):
+                b = (val >> shift) & 0xFF
+                out.append(f"{port} = <span style='font-family:Consolas'>{b:08b}</span> (0x{b:02X})")
+        return " · ".join(out)
 
     def show_state(self, ch):
         self.combo.blockSignals(True)
         self.combo.setCurrentIndex(ch)
         self.combo.blockSignals(False)
-        bits = MUX[self.name]["bits"]
-        val = port_value(bits, ch)
+        pins = MUX_PINS[self.name]
+        val = mux_word(self.name, ch)
         for i, p in enumerate(self.pills):
-            p.set(bool(val & (1 << bits[i])))
-        port = MUX[self.name]["port"]
+            p.set(bool(val & (1 << pins[i])))
         if ch == 0:
             self.state.setText(f'<span style="color:{GREY}">●</span> <b>Off</b>')
-            self.info.setText(f"{port} = <span style='font-family:Consolas'>{val:08b}</span> (0x{val:02X}) · all switches open (OL)")
+            self.info.setText(f"{self.port_text(val)} · all switches open (OL)")
         else:
             self.state.setText(f'<span style="color:{GREEN}">●</span> <b>S{ch}</b> · E{s_to_e(ch)}')
-            self.info.setText(f"A3..A0 = <span style='font-family:Consolas'>{ch - 1:04b}</span> · {port} = <span style='font-family:Consolas'>{val:08b}</span> (0x{val:02X})<br>"
+            self.info.setText(f"A3..A0 = <span style='font-family:Consolas'>{ch - 1:04b}</span> · {self.port_text(val)}<br>"
                               f"Measure D (pin 28) ↔ S{ch} (pin {S_PIN[ch]}): ≈ 5–15 Ω, other S = OL")

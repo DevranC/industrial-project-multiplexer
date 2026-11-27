@@ -50,8 +50,8 @@ ShortCal calibration measures.
 | A2 | GPA4 (pin 25) | GPB4 (pin 5) | 15 |
 | A3 | GPA3 (pin 24) | GPB5 (pin 6) | 14 |
 
-GPB3 is not used: MUX B's A2 was moved from GPB3 to GPB4 during debugging (see below). The same tables are in
-`config.py` and in `mux_test/mux_test.ino`; if the wiring changes, change both.
+GPB3 is not used: MUX B's A2 was moved from GPB3 to GPB4 during debugging. If the wiring changes, set the new
+pins in the **Pin settings** dialog of the app (chapter 5); the Arduino stores them in EEPROM (chapter 4).
 
 MCP23017 supply and control: VDD (pin 9) 3.3 V, VSS (pin 10) GND, SCL/SDA (pins 12/13) through the level
 shifter to the Arduino, A0–A2 (pins 15–17) GND, RESET (pin 18) 3.3 V. A floating RESET pin makes the MCP23017
@@ -123,9 +123,7 @@ solder bridge under a TSSOP pin, loose contacts) and how each was found are coll
 
 ## Moving to the PCB
 
-See [chapter 3](pcb-design.md) for the PCB. In short:
-
-
-The PCB keeps the signal path and the electrode map but uses a different MCP23017 pin order (for example
-GPA3 = EN, GPA4–GPA7 = A0–A3). Update `MUX` in `config.py` and `MUXA_BITS` / `MUXB_BITS` in
-`mux_test/mux_test.ino` to the PCB wiring, upload the sketch and run the Wiring Test again.
+See [chapter 3](pcb-design.md) for the PCB. In short: the PCB keeps the signal path and the electrode map but
+uses a different MCP23017 pin order (for example GPA3 = EN, GPA4–GPA7 = A0–A3). Set the new pins in the
+**Pin settings** dialog, press *Save as default* (the Arduino stores them in EEPROM) and run the Wiring Test
+again. No code has to be changed.

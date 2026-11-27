@@ -26,6 +26,9 @@ register writes on the MCP23017, and report back what it did. All measurement lo
 | `delay <ms>` | time per channel during a scan (100–60000 ms, default 3000) | `Scan delay = … ms` |
 | `i2c` | scan the I²C bus | list of addresses |
 | `pintest` | MCP23017 pin test, used by the Wiring Test tab | `PT …` lines, see below |
+| `pins` | show the pin map | `PINS A 7 6 5 4 3 B 8 9 10 12 13` |
+| `pins a <en> <a0> <a1> <a2> <a3>` | set the MCP23017 pins of MUX A (0–15 = GPA0–GPB7); `b …` for MUX B, both in one line with `pins a … b …` | the new `PINS` line, both multiplexers off |
+| `pins default` | back to the default map | `PINS …` |
 | `help` | command list | |
 
 A selection is only confirmed (`MUX A -> S5`) when the I²C write reached the MCP23017. If it fails the old
@@ -51,10 +54,29 @@ For channel S*k* the 4-bit code *k* − 1 is written to A3…A0 and EN is set hi
 | S7 | 0110 | S15 | 1110 |
 | S8 | 0111 | S16 | 1111 |
 
-The bit position of each signal on the MCP23017 port is set in two tables at the top of the sketch
-(`MUXA_BITS`, `MUXB_BITS`, order EN, A0, A1, A2, A3). The software has the same tables in `config.py`; both
-must match the wiring. With these tables, for example, MUX A on S5 writes `1001 0000` (0x90) to port A:
-EN on GPA7 and A2 on GPA4.
+## Pin map
+
+Which MCP23017 pin drives each control input is stored in a pin map: five pin numbers per multiplexer in the
+order EN, A0, A1, A2, A3, where 0–7 are GPA0–GPA7 and 8–15 are GPB0–GPB7. A control input may be on either
+port. The defaults (`DEFAULT_MAP` in the sketch) are the breadboard wiring:
+
+| Multiplexer | EN | A0 | A1 | A2 | A3 |
+|---|---|---|---|---|---|
+| A | 7 (GPA7) | 6 (GPA6) | 5 (GPA5) | 4 (GPA4) | 3 (GPA3) |
+| B | 8 (GPB0) | 9 (GPB1) | 10 (GPB2) | 12 (GPB4) | 13 (GPB5) |
+
+The map is kept in the Arduino's EEPROM (a magic byte and ten pin numbers), so it survives a power cycle.
+It is changed with the `pins` command – normally from the **Pin settings** dialog of the app, which reads the
+map after every connection and sends its own map when the two differ. A map is only accepted when all ten pins
+are different; both multiplexers are switched off before the new map is used.
+
+For every selection the sketch builds one 16-bit word from both multiplexers and writes it to OLATA (low byte)
+and OLATB (high byte). With the default map, for example, MUX A on S5 gives `1001 0000` (0x90) on port A:
+EN on GPA7 and A2 on GPA4. With the default map the written values are exactly those of the earlier sketch with
+fixed tables.
+
+A sketch from before the pin map does not know `pins`; it answers `Unknown command`. The app then keeps working
+with the default pins and offers to upload the new sketch when other pins are set.
 
 ## MCP23017 register use
 
@@ -63,7 +85,7 @@ EN on GPA7 and A2 on GPA4.
 | IODIRA / IODIRB | 0x00 / 0x01 | all pins outputs in normal operation |
 | GPPUA / GPPUB | 0x0C / 0x0D | pull-ups, only during the pin test |
 | GPIOA / GPIOB | 0x12 / 0x13 | read-back of the pin levels (`status`, `pintest`) |
-| OLATA / OLATB | 0x14 / 0x15 | output latches written for every selection |
+| OLATA / OLATB | 0x14 / 0x15 | output latches, both written for every selection |
 
 At start-up the latches are cleared **before** the pins are made outputs, so both multiplexers start with EN
 low and no electrode is connected. If the MCP23017 does not answer at start-up, the sketch prints what to

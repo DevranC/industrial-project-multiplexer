@@ -36,16 +36,76 @@ BOARDS = {
 }
 
 
-# must match MUXA_BITS / MUXB_BITS in mux_test.ino : { EN, A0, A1, A2, A3 }
-MUX = {"A": {"bits": [7, 6, 5, 4, 3], "port": "GPA"},
-       "B": {"bits": [0, 1, 2, 4, 5], "port": "GPB"}}   # A2 -> GPB4, A3 -> GPB5 (rewired)
-
-
 SIG_NAMES = ["EN", "A0", "A1", "A2", "A3"]
 
+# MCP23017 pin of every multiplexer control input, as a number 0..15 (GPA0..GPA7 = 0..7, GPB0..GPB7 = 8..15),
+# in the order EN, A0, A1, A2, A3. Defaults = breadboard test wiring (same as the sketch defaults).
+# Changed on the Pin settings dialog; the Arduino keeps its own copy in EEPROM (command "pins").
+MUX_PINS_DEFAULT = {"A": [7, 6, 5, 4, 3],          # GPA7 = EN, GPA6..GPA3 = A0..A3
+                    "B": [8, 9, 10, 12, 13]}       # GPB0 = EN, GPB1, GPB2, GPB4, GPB5 = A0..A3 (rewired)
+MUX_PINS = {m: list(v) for m, v in MUX_PINS_DEFAULT.items()}
 
-# ADG1606 TSSOP-28 control pins (verify against the datasheet for your package)
-ADG_PINS = {"EN": 18, "A0": 17, "A1": 16, "A2": 15, "A3": 14, "D": 28}
+# ADG1606 package pins of the control inputs and D (TSSOP-28; check the datasheet for other packages)
+ADG_PINS_DEFAULT = {"EN": 18, "A0": 17, "A1": 16, "A2": 15, "A3": 14, "D": 28}
+ADG_PINS = dict(ADG_PINS_DEFAULT)
+
+PIN_FILE = os.path.join(APP_DIR, "pin_map.json")
+
+
+def mcp_name(p):
+    """0..15 -> 'GPA0'..'GPB7'"""
+    return f"GPA{p}" if p < 8 else f"GPB{p - 8}"
+
+
+def mcp_dip(p):
+    """MCP23017 DIP-28 pin number: GPB0..7 = 1..8, GPA0..7 = 21..28."""
+    return 21 + p if p < 8 else p - 7
+
+
+def mux_word(m, ch):
+    """16-bit MCP23017 output word (GPB7..GPA0) for MUX m on channel ch (0 = off, EN low)."""
+    if ch < 1 or ch > 16:
+        return 0
+    pins = MUX_PINS[m]
+    w = 1 << pins[0]
+    for i in range(4):
+        if (ch - 1) & (1 << i):
+            w |= 1 << pins[i + 1]
+    return w
+
+
+def pin_map_problem(mux_pins):
+    """None if valid, else a reason. Every control input needs its own MCP23017 pin."""
+    used = [p for m in "AB" for p in mux_pins[m]]
+    if any(not (0 <= p <= 15) for p in used):
+        return "pins must be GPA0..GPB7"
+    dup = sorted({mcp_name(p) for p in used if used.count(p) > 1})
+    return ("used twice: " + ", ".join(dup)) if dup else None
+
+
+def load_pin_map():
+    """Read pin_map.json (if present) into MUX_PINS / ADG_PINS, in place."""
+    import json
+    try:
+        with open(PIN_FILE, encoding="utf-8") as fh:
+            d = json.load(fh)
+        mp = {m: [int(x) for x in d["mux"][m]] for m in "AB"}
+        if all(len(mp[m]) == 5 for m in "AB") and not pin_map_problem(mp):
+            for m in "AB":
+                MUX_PINS[m][:] = mp[m]
+        for k, v in (d.get("adg") or {}).items():
+            if k in ADG_PINS and 1 <= int(v) <= 64:
+                ADG_PINS[k] = int(v)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
+def save_pin_map():
+    import json
+    with open(PIN_FILE, "w", encoding="utf-8") as fh:
+        json.dump({"mux": MUX_PINS, "adg": ADG_PINS,
+                   "note": "MCP23017 pin per control input, 0..15 = GPA0..GPB7, order EN, A0, A1, A2, A3"},
+                  fh, indent=1)
 
 
 S_PIN = [0, 19, 20, 21, 22, 23, 24, 25, 26, 11, 10, 9, 8, 7, 6, 5, 4]   # ADG1606 package pins

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from config import ADG_PINS, GREEN, GREY, MUX, ORANGE, RED, SIG_NAMES, S_PIN, s_to_e
+from config import ADG_PINS, GREEN, GREY, MUX_PINS, ORANGE, RED, SIG_NAMES, S_PIN, mcp_dip, mcp_name, s_to_e
 from calibration import num
 from widgets import button, card, row
 
@@ -28,13 +28,9 @@ class WiringTestMixin:
         return (21 if port == "GPA" else 1) + bit
 
     def wiring_rows(self):
-        """[(mux, signal, 'GPA4', mcp DIP pin, ADG1606 pin)] from the current bit tables."""
-        out = []
-        for m in "AB":
-            cfg = MUX[m]
-            for sig, bit in zip(SIG_NAMES, cfg["bits"]):
-                out.append((m, sig, f"{cfg['port']}{bit}", self.mcp_pin(cfg["port"], bit), ADG_PINS[sig]))
-        return out
+        """[(mux, signal, 'GPA4', mcp DIP pin, ADG1606 pin)] from the current pin map."""
+        return [(m, sig, mcp_name(p), mcp_dip(p), ADG_PINS[sig])
+                for m in "AB" for sig, p in zip(SIG_NAMES, MUX_PINS[m])]
 
     def build_wiring_page(self):
         page = QWidget()
@@ -49,9 +45,8 @@ class WiringTestMixin:
         lv.setSpacing(6)
 
         # reference
-        c, l = card("Wiring reference", "What every control line must be connected to (from the bit tables in "
-                                        "mux_test.ino). MCP23017 = DIP-28 pins, ADG1606 = TSSOP-28 pins — "
-                                        "check the ADG1606 numbers against its datasheet for your package.")
+        c, l = card("Wiring reference", "What every control line must be connected to (from the Pin settings). "
+                                        "MCP23017 = DIP-28 pins, ADG1606 = package pins as set there.")
         rows = self.wiring_rows()
         t = QTableWidget(len(rows) + 8, 4)
         t.setHorizontalHeaderLabels(["Mux / signal", "MCP23017 pin", "→ ADG1606 pin", "Note"])
@@ -64,10 +59,8 @@ class WiringTestMixin:
                  ("ADG1606 D", "—", f"pin {ADG_PINS['D']}", "MUX A D → AD5933 VOUT, MUX B D → VIN"),
                  ("ADG1606 S1..S8", "—", "pins 19..26", "electrode nodes E1..E8 (same on both muxes)"),
                  ("ADG1606 S9..S16", "—", "pins 11..4", "electrode nodes E16..E9 (same on both muxes)")]
-        for r, (m, sig, gp, dip, adg) in enumerate(rows):
-            for col, v in enumerate([f"MUX {m} · {sig}", f"{gp} (pin {dip})", f"pin {adg}",
-                                     "1 = switches on" if sig == "EN" else f"address bit {sig[1]}"]):
-                t.setItem(r, col, QTableWidgetItem(v))
+        self.wt_ref_table, self.wt_ref_extra = t, extra
+        self.wt_fill_reference()
         for r, vals in enumerate(extra, len(rows)):
             for col, v in enumerate(vals):
                 t.setItem(r, col, QTableWidgetItem(v))
@@ -153,17 +146,30 @@ class WiringTestMixin:
         self.lv_update()
         return page
 
+    def wt_fill_reference(self):
+        """(Re)fill the wiring reference table from the pin map."""
+        t = self.wt_ref_table
+        rows = self.wiring_rows()
+        for r, (m, sig, gp, dip, adg) in enumerate(rows):
+            for col, v in enumerate([f"MUX {m} · {sig}", f"{gp} (pin {dip})", f"pin {adg}",
+                                     "1 = switches on" if sig == "EN" else f"address bit {sig[1]}"]):
+                t.setItem(r, col, QTableWidgetItem(v))
+        for r, vals in enumerate(self.wt_ref_extra, len(rows)):
+            if vals[0] == "ADG1606 D":
+                vals = (vals[0], vals[1], f"pin {ADG_PINS['D']}", vals[3])
+            for col, v in enumerate(vals):
+                t.setItem(r, col, QTableWidgetItem(v))
+
     # ------------------------------------------------------------------ Wiring Test
     def lv_update(self):
         m = "AB"[self.lv_mux.currentIndex()]
         ch = self.lv_ch.currentData()
         code = ch - 1
-        cfg = MUX[m]
         cells = []
-        for sig, bit in zip(SIG_NAMES, cfg["bits"]):
+        for sig, p in zip(SIG_NAMES, MUX_PINS[m]):
             hi = True if sig == "EN" else bool(code & (1 << int(sig[1])))
             col = GREEN if hi else GREY
-            cells.append(f"<tr><td><b>{sig}</b></td><td>{cfg['port']}{bit} (MCP pin {self.mcp_pin(cfg['port'], bit)})</td>"
+            cells.append(f"<tr><td><b>{sig}</b></td><td>{mcp_name(p)} (MCP pin {mcp_dip(p)})</td>"
                          f"<td>ADG1606 pin {ADG_PINS[sig]}</td><td style='color:{col}'><b>{'1 ≈ 3.3 V' if hi else '0 ≈ 0 V'}"
                          f"</b></td></tr>")
         conf = self.ch.get(m)
@@ -183,10 +189,9 @@ class WiringTestMixin:
         return (f"GPA{p}" if p < 8 else f"GPB{p - 8}"), self.mcp_pin("GPA" if p < 8 else "GPB", p % 8)
 
     def pin_role(self, p):
-        port, bit = ("GPA", p) if p < 8 else ("GPB", p - 8)
         for m in "AB":
-            if MUX[m]["port"] == port and bit in MUX[m]["bits"]:
-                return f"MUX {m} {SIG_NAMES[MUX[m]['bits'].index(bit)]}"
+            if p in MUX_PINS[m]:
+                return f"MUX {m} {SIG_NAMES[MUX_PINS[m].index(p)]}"
         return "unused"
 
     def pt_start(self):
@@ -448,9 +453,8 @@ class WiringTestMixin:
                     k = n[1] if n.startswith("A") else None
                     where = ""
                     if k is not None and k.isdigit():
-                        bitn = MUX[m]["bits"][1 + int(k)]
-                        port = MUX[m]["port"]
-                        where = (f" — check {port}{bitn} (MCP pin {self.mcp_pin(port, bitn)}) → ADG1606 "
+                        pn = MUX_PINS[m][1 + int(k)]
+                        where = (f" — check {mcp_name(pn)} (MCP pin {mcp_dip(pn)}) → ADG1606 "
                                  f"A{k} (pin {ADG_PINS['A' + k]}) on MUX {m}")
                     lines.append(f"<span style='color:{RED}'><b>MUX {m}: {n}</b></span>{where}")
             # what the model does not explain = path faults on single channels

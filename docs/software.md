@@ -11,7 +11,7 @@ executes simple commands; all logic is in the application.
 
 | Area | Functions |
 |---|---|
-| **Setup** | start-up check of all dependencies with one-click install; compile and upload the Arduino sketch from the app; settings saved as defaults |
+| **Setup** | start-up check of all dependencies with one-click install; compile and upload the Arduino sketch from the app; settings saved as defaults; pin settings for the MCP23017 → ADG1606 wiring |
 | **Multiplexers** | select any channel on MUX A and MUX B, live view of the EN/A0–A3 levels, automatic channel scan, raw command console |
 | **AD5933** | sweep settings (start, step, points, settling, range, PGA, clock), register read/write, temperature, frequency sweeps with \|Z\|, phase and raw data plots, CSV export |
 | **Calibration** | gain factor from a known impedance; ShortCal (multiplexer and wiring resistance per electrode) with outlier rejection, smoothing and flags; drift check; saved tables that are only applied when the settings match; verification with a known resistor |
@@ -46,6 +46,17 @@ the state of the EN and A0–A3 lines as they are written to the MCP23017. The s
 from here, and the console at the bottom accepts raw commands (`a5`, `b12`, `status`, `pintest`, …).
 
 ![Multiplexer tab](screenshots/01_multiplexer.png)
+
+### Pin settings
+
+Opened from the **Pin settings** button at the top of the window. For each control input of both multiplexers
+(EN, A0–A3) it sets the MCP23017 pin that drives it; any pin of port A or B can be used, each only once.
+The ADG1606 package pin numbers used in the wiring tables can be set as well. *Apply* uses the map for this
+session, *Save as default* also stores it in `pin_map.json`. The app then sends the map to the Arduino, which
+keeps it in EEPROM; the Multiplexer cards, the Wiring Test (reference table, live levels, fault hints) and all
+measurements follow it. With the defaults nothing changes compared to the fixed breadboard wiring.
+
+![Pin settings](screenshots/16_pin_settings.png)
 
 ### AD5933 Impedance
 

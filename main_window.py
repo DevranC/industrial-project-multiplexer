@@ -33,11 +33,15 @@ from alltest import AllTestMixin
 from wiringtest import WiringTestMixin
 from electrodetest import ElectrodeTestMixin
 from imagetab import ImageTabMixin
+from pinsettings import PinSettingsMixin
+import config
 
 
-class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, ImageTabMixin, QMainWindow):
+class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, ImageTabMixin, PinSettingsMixin,
+           QMainWindow):
     def __init__(self):
         super().__init__()
+        config.load_pin_map()                       # pin_map.json, if saved (defaults otherwise)
         self.setWindowTitle("Impedance Test Panel — MCP23017 · ADG1606 · AD5933")
         self.resize(1360, 900)
 
@@ -92,6 +96,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, Ima
         top.addSpacing(16)
         top.addWidget(self.top_ad)
         top.addSpacing(20)
+        top.addWidget(button("Pin settings", cb=self.open_pin_settings))
         top.addWidget(button("Save as default", cb=self.save_defaults))
         top.addWidget(button("Restore factory settings", "flat", self.restore_factory))
         v.addLayout(top)
@@ -616,6 +621,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, Ima
                                      "The port may be in use by another program (e.g. Arduino IDE Serial Monitor).")
             return False
         self.log(f"Connected to {port} @ {BAUD} (Arduino is resetting…)", "sys")
+        QTimer.singleShot(2600, self.pins_sync)        # check the pin map once the Arduino is up
         self.ch = {"A": 0, "B": 0}
         self.scanning = False
         for m in "AB":
@@ -656,6 +662,12 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, Ima
             self.cmd.clear()
 
     def on_serial_line(self, line):
+        if line.startswith("PINS ") and not line.startswith("PINS ERROR"):
+            self.log(line, "sys")
+            self.pins_on_reply(line)
+            return
+        if line.lower().startswith("unknown command: pins"):
+            self.pins_old_sketch()
         if line.startswith("PT "):
             if line.startswith("PT BEGIN"):
                 self.pt_lines = []

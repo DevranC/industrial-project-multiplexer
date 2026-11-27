@@ -11,9 +11,9 @@
     GPA4 -> A2                     GPB4 -> A2   (moved from GPB3)
     GPA3 -> A3                     GPB5 -> A3   (moved from GPB4)
 
-  NOTE: This is the BREADBOARD wiring. The PCB schematic uses a different
-  pin order (U5: GPA3 = EN1, GPA4..7 = A0..A3) - change the bit table below
-  when you move to the PCB.
+  These are the defaults (BREADBOARD wiring). The pin of every control input can be changed
+  without editing this file: the app's Pin settings dialog sends "pins a ..." / "pins b ..."
+  and the Arduino stores the map in EEPROM. A control input may sit on either port.
 
   Serial Monitor: 115200 baud, line ending "Newline" (or "Both NL & CR")
   Commands (not case-sensitive):
@@ -27,10 +27,15 @@
     status        show what is selected + read back the MCP23017 pins
     i2c           scan the I2C bus
     pintest       MCP23017 pin test (pull-up / bridge / drive), used by the app's Wiring Test
+    pins          show the pin map:  PINS A en a0 a1 a2 a3 B en a0 a1 a2 a3   (0..15 = GPA0..GPB7)
+    pins a 7 6 5 4 3     set the MCP23017 pins of MUX A (EN A0 A1 A2 A3), saved in EEPROM
+    pins b 8 9 10 12 13  same for MUX B (both at once: pins a 7 6 5 4 3 b 8 9 10 12 13)
+    pins default  back to the defaults below
     help          show this list
 */
 
 #include <Wire.h>
+#include <EEPROM.h>
 
 const uint8_t MCP_ADDR = 0x20;
 
@@ -44,9 +49,13 @@ const uint8_t OLATB  = 0x15;
 const uint8_t GPPUA  = 0x0C;
 const uint8_t GPPUB  = 0x0D;
 
-// Bit positions on each port: { EN, A0, A1, A2, A3 }
-const uint8_t MUXA_BITS[5] = { 7, 6, 5, 4, 3 };   // port A
-const uint8_t MUXB_BITS[5] = { 0, 1, 2, 4, 5 };   // port B (A2 -> GPB4, A3 -> GPB5: rewired)
+// MCP23017 pin of each control input { EN, A0, A1, A2, A3 }, 0..15 = GPA0..GPA7, GPB0..GPB7
+const uint8_t DEFAULT_MAP[2][5] = {
+  { 7, 6, 5, 4, 3 },      // MUX A: GPA7 = EN, GPA6..GPA3 = A0..A3
+  { 8, 9, 10, 12, 13 }    // MUX B: GPB0 = EN, GPB1, GPB2, GPB4, GPB5 = A0..A3 (rewired)
+};
+uint8_t pinMap[2][5];
+const uint8_t EE_MAGIC = 0xA7;   // EEPROM: [0] magic, [1..10] pin map
 
 // ADG1606 package pin of each source S1..S16 (D = pin 28) - handy for the multimeter
 const uint8_t S_PIN[17] = { 0, 19, 20, 21, 22, 23, 24, 25, 26, 11, 10, 9, 8, 7, 6, 5, 4 };
@@ -72,19 +81,58 @@ int readReg(uint8_t reg) {
   return Wire.read();
 }
 
-// Build the port byte for one mux: ch = 0 -> EN low (all switches off)
-uint8_t portValue(const uint8_t bits[5], int ch) {
+// 16-bit output word (GPB7..GPA0) for one mux: ch = 0 -> EN low (all switches off)
+uint16_t muxWord(uint8_t m, int ch) {
   if (ch < 1 || ch > 16) return 0;
   uint8_t code = ch - 1;           // S1 = 0000 ... S16 = 1111
-  uint8_t v = 1 << bits[0];        // EN high
+  uint16_t v = (uint16_t)1 << pinMap[m][0];        // EN high
   for (uint8_t i = 0; i < 4; i++) {
-    if (code & (1 << i)) v |= 1 << bits[i + 1];
+    if (code & (1 << i)) v |= (uint16_t)1 << pinMap[m][i + 1];
   }
   return v;
 }
 
-bool applyA() { return writeReg(OLATA, portValue(MUXA_BITS, chA)); }
-bool applyB() { return writeReg(OLATB, portValue(MUXB_BITS, chB)); }
+uint16_t wantWord() { return muxWord(0, chA) | muxWord(1, chB); }
+
+// Both latches are written, because a control input may be on either port. With the default map
+// MUX A uses port A only and MUX B port B only, so the values are the same as before.
+bool applyBoth() {
+  uint16_t w = wantWord();
+  return writeReg(OLATA, w & 0xFF) && writeReg(OLATB, w >> 8);
+}
+bool applyA() { return applyBoth(); }
+bool applyB() { return applyBoth(); }
+
+// ---------- pin map (EEPROM) ----------
+bool mapValid(uint8_t m[2][5]) {
+  uint16_t used = 0;
+  for (uint8_t i = 0; i < 2; i++)
+    for (uint8_t k = 0; k < 5; k++) {
+      if (m[i][k] > 15 || (used & ((uint16_t)1 << m[i][k]))) return false;
+      used |= (uint16_t)1 << m[i][k];
+    }
+  return true;
+}
+
+void loadMap() {
+  uint8_t m[2][5];
+  for (uint8_t i = 0; i < 10; i++) m[i / 5][i % 5] = EEPROM.read(1 + i);
+  bool ok = EEPROM.read(0) == EE_MAGIC && mapValid(m);
+  for (uint8_t i = 0; i < 10; i++) pinMap[i / 5][i % 5] = ok ? m[i / 5][i % 5] : DEFAULT_MAP[i / 5][i % 5];
+}
+
+void saveMap() {
+  EEPROM.update(0, EE_MAGIC);
+  for (uint8_t i = 0; i < 10; i++) EEPROM.update(1 + i, pinMap[i / 5][i % 5]);
+}
+
+void printMap() {
+  Serial.print(F("PINS A"));
+  for (uint8_t k = 0; k < 5; k++) { Serial.print(' '); Serial.print(pinMap[0][k]); }
+  Serial.print(F(" B"));
+  for (uint8_t k = 0; k < 5; k++) { Serial.print(' '); Serial.print(pinMap[1][k]); }
+  Serial.println();
+}
 
 // ---------- printing ----------
 void printBin8(uint8_t v) {
@@ -122,15 +170,16 @@ void printStatus() {
   Serial.print(F("   GPIOB = "));
   printBin8(b);
   Serial.println();
-  uint8_t wantA = portValue(MUXA_BITS, chA);
-  uint8_t wantB = portValue(MUXB_BITS, chB);
+  uint16_t want = wantWord();
+  uint8_t wantA = want & 0xFF;
+  uint8_t wantB = want >> 8;
   if ((uint8_t)a == wantA && (uint8_t)b == wantB) Serial.println(F("Pins match the selection: OK"));
   else Serial.println(F("WARNING: pins do NOT match the selection (short on a GPIO line?)"));
 }
 
 void printHelp() {
   Serial.println(F("Commands: a1..a16  b1..b16  a0/aoff  b0/boff  off"));
-  Serial.println(F("          scan a | scan b | scan   delay <ms>   status   i2c   pintest   help"));
+  Serial.println(F("          scan a | scan b | scan   delay <ms>   status   i2c   pintest   pins   help"));
 }
 
 void i2cScan() {
@@ -225,7 +274,7 @@ void handleCommand(String cmd) {
   cmd.toLowerCase();
   if (cmd.length() == 0) return;
 
-  if (!mcpOk && cmd != "i2c" && cmd != "help") {
+  if (!mcpOk && cmd != "i2c" && cmd != "help" && !cmd.startsWith("pins")) {
     // try again in case it was connected after start-up
     mcpOk = writeReg(OLATA, 0x00) && writeReg(OLATB, 0x00) &&
             writeReg(IODIRA, 0x00) && writeReg(IODIRB, 0x00);
@@ -240,6 +289,49 @@ void handleCommand(String cmd) {
   if (cmd == "status") { printStatus(); return; }
   if (cmd == "i2c")    { i2cScan(); return; }
   if (cmd == "pintest") { pinTest(); return; }
+  if (cmd.startsWith("pins")) {
+    String rest = cmd.substring(4);
+    rest.trim();
+    if (rest == "") { printMap(); return; }
+    if (rest == "default") {
+      for (uint8_t i = 0; i < 10; i++) pinMap[i / 5][i % 5] = DEFAULT_MAP[i / 5][i % 5];
+    } else if (rest.charAt(0) == 'a' || rest.charAt(0) == 'b') {
+      // "a <5 pins>", "b <5 pins>" or both in one line: "a <5 pins> b <5 pins>"
+      uint8_t nm[2][5];
+      memcpy(nm, pinMap, sizeof(nm));
+      int pos = 0;
+      bool ok = true, any = false;
+      while (ok) {
+        while (pos < (int)rest.length() && rest.charAt(pos) == ' ') pos++;
+        if (pos >= (int)rest.length()) break;
+        char c = rest.charAt(pos++);
+        if (c != 'a' && c != 'b') { ok = false; break; }
+        uint8_t m = c == 'a' ? 0 : 1;
+        for (uint8_t k = 0; k < 5 && ok; k++) {
+          while (pos < (int)rest.length() && rest.charAt(pos) == ' ') pos++;
+          if (pos >= (int)rest.length() || !isDigit(rest.charAt(pos))) { ok = false; break; }
+          int v = 0;
+          while (pos < (int)rest.length() && isDigit(rest.charAt(pos))) v = v * 10 + (rest.charAt(pos++) - '0');
+          nm[m][k] = v > 255 ? 255 : v;
+        }
+        any = true;
+      }
+      if (!ok || !any || !mapValid(nm)) {
+        Serial.println(F("PINS ERROR - need 5 different pins 0..15 per mux (EN A0 A1 A2 A3), no pin used twice"));
+        return;
+      }
+      memcpy(pinMap, nm, sizeof(nm));
+    } else {
+      Serial.println(F("Use: pins | pins a <en> <a0> <a1> <a2> <a3> | pins b ... | pins default"));
+      return;
+    }
+    chA = 0; chB = 0;                // switch off before the new map is used
+    saveMap();
+    if (!applyBoth()) Serial.println(F("I2C write FAILED - check wiring"));
+    printMap();
+    printMux('A', chA); printMux('B', chB);
+    return;
+  }
   if (cmd == "off") {
     chA = 0; chB = 0;
     bool ok = applyA() & applyB();
@@ -299,6 +391,7 @@ void handleCommand(String cmd) {
 // ---------- setup / loop ----------
 void setup() {
   Serial.begin(115200);
+  loadMap();
   Wire.begin();
   Wire.setClock(100000);           // 100 kHz, safe through the level shifter
   Wire.setWireTimeout(25000, true); // a stuck bus (loose SDA/SCL) must not freeze the Arduino
