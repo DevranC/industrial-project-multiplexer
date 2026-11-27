@@ -199,7 +199,7 @@ def gui_mode(force):
 
     def begin_install():
         todo = [r for r in state["results"] if not r["ok"] and deps.fix_commands(r)]
-        order = {"pyside": 0, "serial": 1, "py32": 2, "cli": 3, "core": 4}
+        order = {"pyside": 0, "serial": 1, "numpy": 2, "py32": 3, "cli": 4, "core": 5}
         todo.sort(key=lambda r: order.get(r["key"], 9))
         if not todo:
             return

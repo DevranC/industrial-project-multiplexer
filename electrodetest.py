@@ -33,6 +33,7 @@ from electrodes import (
     PATTERNS, describe_mapping, fmt_duration, mapping_from, metal_electrode, pattern_pairs, position_angle,
     ring_order,
 )
+from imagetab import MEAS_DIR, REF_DIR, ImageView, compatible, difference_image, load_run, run_title
 from widgets import Dot, GlassFrame, GLASS_PAD, button, card, row
 
 ET_DIR = os.path.join(APP_DIR, "electrode_test")
@@ -181,7 +182,7 @@ class OptionFrame(GlassFrame):
 class ElectrodeTestMixin:
     """Methods of the main window (self = Main)."""
 
-    ET_LABELS = ["Reference (saline only)", "Object", "Test"]
+    ET_LABELS = ["Object", "Test"]
 
     def build_electrode_page(self):
         self.et_run = None
@@ -320,6 +321,19 @@ class ElectrodeTestMixin:
         # patterns
         c, l = card("Measurement pattern", "Current and voltage use the same two electrodes. "
                                           "More pairs = more information for the image, but slower.")
+        self.et_ref_lbl = QLabel()
+        self.et_ref_lbl.setTextFormat(Qt.RichText)
+        self.et_ref_lbl.setWordWrap(True)
+        self.et_ref_btn = button("Measure reference", cb=self.et_ref_start)
+        self.et_ref_btn.setToolTip("Empty tank, saline only: measures the selected pattern once. Every later "
+                                   "measurement of this pattern is compared with it (difference image).")
+        self.et_ref_choose = button("Choose…", "flat", self.et_ref_menu)
+        rt = QLabel("<b>Empty-tank reference</b>")
+        rt.setTextFormat(Qt.RichText)
+        l.addWidget(rt)
+        l.addWidget(self.et_ref_lbl)
+        l.addWidget(row(self.et_ref_btn, self.et_ref_choose))
+        self.et_ref_sel = {}                     # pattern key -> chosen reference folder
         self.et_pat = QButtonGroup(page)
         self.et_opts = {}
         for key, (title, speed, qual, desc) in PATTERNS.items():
@@ -366,7 +380,9 @@ class ElectrodeTestMixin:
         self.et_label.setEditable(True)
         self.et_label.addItems(self.ET_LABELS)
         self.et_label.setMaximumWidth(240)
-        l.addWidget(row(QLabel("Name"), self.et_label))
+        self.et_label.lineEdit().setPlaceholderText("e.g. plastic rod at 3 o'clock")
+        self.et_label.setToolTip("A short description saved with the run, e.g. what is in the tank and where.")
+        l.addWidget(row(QLabel("Description"), self.et_label))
         self.et_start_btn = button("Start measurement", "primary", self.et_start)
         self.et_stop_btn = button("Stop", "danger", lambda: self.et_abort("stopped by user"))
         self.et_stop_btn.setEnabled(False)
@@ -407,6 +423,20 @@ class ElectrodeTestMixin:
         self.et_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.et_table.verticalHeader().setVisible(False)
         self.et_tabs.addTab(self.et_table, "Results")
+        self.et_img = ImageView()
+        self.et_img_page = QWidget()
+        iv = QVBoxLayout(self.et_img_page)
+        iv.setContentsMargins(0, 0, 0, 0)
+        iv.addWidget(self.et_img, 1)
+        self.et_interp_btn = button("Interpret", cb=self.et_interpret)
+        self.et_interp_btn.setToolTip("Estimated type, position, size and shape of the object "
+                                      "(tank diameter from the Image tab).")
+        self.et_interp = QLabel()
+        self.et_interp.setWordWrap(True)
+        self.et_interp.setTextFormat(Qt.RichText)
+        iv.addWidget(row(self.et_interp_btn))
+        iv.addWidget(self.et_interp)
+        self.et_tabs.addTab(self.et_img_page, "Image")
         self.et_tabs.addTab(self.build_position_tab(), "Position check")
         rl.addWidget(self.et_tabs)
 
@@ -570,6 +600,7 @@ class ElectrodeTestMixin:
             wdg.setEnabled(not busy)
         self.et_stop_btn.setEnabled(self.et_run is not None)
         self.et_pre_refresh()
+        self.et_ref_refresh()
         self.et_freq.setEnabled(self.et_single.isChecked())
         self.et_avg.setEnabled(self.et_single.isChecked())
         f = self.et_freq_value()
@@ -1005,7 +1036,7 @@ class ElectrodeTestMixin:
         self.et_tank.update_view(active=None)
         self.et_status.setText(f"<span style='color:{RED}'>Stopped: {why}</span>")
         self.log(f"Electrode Test stopped: {why}", "err")
-        if r["mode"] == "measure" and r["res"] and QMessageBox.question(
+        if r["mode"] == "measure" and r.get("kind") != "reference" and r["res"] and QMessageBox.question(
                 self, "Electrode Test", f"Stopped after {len(r['res'])} of {len(r['pairs'])} pairs. "
                                         "Save the partial result?") == QMessageBox.Yes:
             self.et_save(r, partial=True, why=why)
@@ -1026,7 +1057,7 @@ class ElectrodeTestMixin:
         self.et_refresh()
 
     # ------------------------------------------------------------------ measure + save
-    def et_start(self):
+    def et_start(self, kind="measurement"):
         n = self.et_n.value()
         key = self.et_pattern()
         pairs = pattern_pairs(key, n, self.et_k.value())
@@ -1042,19 +1073,158 @@ class ElectrodeTestMixin:
         mapping = self.et_mapping(n)
         self.et_table.setRowCount(0)
         self.et_tabs.setCurrentIndex(0)
-        label = self.et_label.currentText().strip() or "measurement"
+        label = "Empty tank" if kind == "reference" else (self.et_label.currentText().strip() or "measurement")
+        if kind != "reference" and not self.et_ref_current():
+            self.log("No empty-tank reference for this pattern yet — the run is saved, but no difference image "
+                     "can be made until a reference exists.", "sys")
         if self.et_begin("measure", pairs, lambda p: mapping[p - 1], label):
             self.et_run["pattern"] = key
             self.et_run["mapping"] = mapping
+            self.et_run["kind"] = kind
             self.log(f"Electrode Test: {n} electrodes, {PATTERNS[key][0]}, {len(pairs)} pairs.", "ad")
+
+    # ------------------------------------------------------------------ empty-tank reference
+    def et_ref_key(self):
+        key = self.et_pattern()
+        k = f"_k{self.et_k.value()}" if key == "skip" else ""
+        mode = f"_{self.et_freq_value():.0f}Hz" if self.et_single.isChecked() and self.et_freq_value() else "_sweep"
+        return f"{key}{k}_n{self.et_n.value()}{mode}"
+
+    def et_ref_settings_now(self):
+        """What a reference must match - same fields as imagetab.compatible."""
+        n = self.et_n.value()
+        key = self.et_pattern()
+        return {"electrodes": n, "pattern": key, "skip_k": self.et_k.value() if key == "skip" else None,
+                "frequency_mode": "single" if self.et_single.isChecked() else "sweep",
+                "mapping_position_to_wire": self.et_mapping(n)}
+
+    def et_ref_ok(self, folder):
+        run = load_run(folder)
+        if not run:
+            return False, "unreadable"
+        now = self.et_ref_settings_now()
+        for k, v in now.items():
+            if run["settings"].get(k) != v:
+                return False, {"mapping_position_to_wire": "electrode order changed since"}.get(k, f"{k} differs")
+        if self.et_single.isChecked():
+            f = self.et_freq_value() or 0
+            if abs(run["f"] - f) > 1e-3 * max(f, 1):
+                return False, "frequency differs"
+        return True, ""
+
+    def et_ref_current(self):
+        """Chosen reference for the current pattern, or the newest matching one."""
+        key = self.et_ref_key()
+        sel = self.et_ref_sel.get(key)
+        if sel and self.et_ref_ok(sel)[0]:
+            return sel
+        for fd in sorted(glob.glob(os.path.join(REF_DIR, key, "*", "settings.json")), reverse=True):
+            fd = os.path.dirname(fd)
+            if self.et_ref_ok(fd)[0]:
+                return fd
+        return None
+
+    def et_ref_refresh(self):
+        if not hasattr(self, "et_ref_lbl"):
+            return
+        cur = self.et_ref_current()
+        name = PATTERNS[self.et_pattern()][0]
+        if cur:
+            st = load_run(cur)["settings"]
+            self.et_ref_lbl.setText(f"<span style='color:{GREEN}'>✓</span> {st.get('time', '')[:16]} · {name}"
+                                    f"<span style='color:#6e6e73'> — used for the difference image</span>")
+        else:
+            self.et_ref_lbl.setText(f"<span style='color:#8e8e93'>None for {name} with these settings yet. "
+                                    "Fill the tank with saline only and press Measure reference.</span>")
+        running = self.et_ref_running()
+        self.et_ref_btn.setText("Stop" if running else "Measure reference")
+        self.et_ref_btn.setObjectName("danger" if running else "")
+        self.et_ref_btn.style().unpolish(self.et_ref_btn)
+        self.et_ref_btn.style().polish(self.et_ref_btn)
+        self.et_ref_btn.setEnabled(running or (self.et_run is None and not self.et_pre_busy()))
+
+    def et_ref_menu(self):
+        menu = QMenu(self)
+        key = self.et_ref_key()
+        mine = sorted(glob.glob(os.path.join(REF_DIR, key, "*", "settings.json")), reverse=True)
+        cur = self.et_ref_current()
+        for sj in mine[:15]:
+            fd = os.path.dirname(sj)
+            ok, why = self.et_ref_ok(fd)
+            act = menu.addAction(("●  " if fd == cur else "     ") + run_title(fd) + ("" if ok else f"  ({why})"))
+            act.setEnabled(ok)
+            act.triggered.connect(lambda _=False, f=fd: (self.et_ref_sel.__setitem__(key, f), self.et_ref_refresh()))
+        if not mine:
+            a = menu.addAction("No references for this pattern and these settings yet")
+            a.setEnabled(False)
+        menu.addSeparator()
+        menu.addAction("Open references folder",
+                       lambda: os.makedirs(REF_DIR, exist_ok=True) or os.startfile(REF_DIR))
+        menu.exec(self.et_ref_choose.mapToGlobal(self.et_ref_choose.rect().bottomLeft()))
+
+    def et_ref_running(self):
+        return bool(self.et_run and self.et_run.get("kind") == "reference")
+
+    def et_ref_start(self):
+        if self.et_ref_running():
+            self.et_abort("stopped by user")
+            return
+        if QMessageBox.question(self, "Empty-tank reference",
+                                "Is the tank filled with saline only, with nothing inside?\n\n"
+                                f"The {PATTERNS[self.et_pattern()][0]} pattern is measured once and saved as the "
+                                "reference for this pattern.") != QMessageBox.Yes:
+            return
+        self.et_start(kind="reference")
+
+    def et_show_image(self, folder, ref_folder):
+        """Difference image of a finished run against its reference, on the Image sub-tab."""
+        if not ref_folder:
+            self.et_img.set_image(None, self.et_n.value())
+            return
+        try:
+            meas, ref = load_run(folder), load_run(ref_folder)
+            ok, why = compatible(ref, meas)
+            if not ok:
+                raise ValueError(why)
+            img = difference_image(ref, meas)
+        except Exception as ex:
+            self.log(f"No difference image: {ex}", "err")
+            return
+        rv = dict(zip(ref["pairs"], ref["z"]))
+        dv = max(abs(b - rv[p]) / rv[p] for p, b in zip(meas["pairs"], meas["z"]))
+        self.et_img.set_image(img, meas["settings"]["electrodes"],
+                              f"{meas['settings'].get('label', '')} vs empty tank · largest change {dv * 100:.2f}%", scale=1.0)
+        self.et_tabs.setCurrentWidget(self.et_img_page)
+        self.et_interp.setText("")
+        try:
+            self.et_img.grab().save(os.path.join(folder, "image.png"))
+        except Exception:
+            pass
+
+    def et_interpret(self):
+        from imagetab import interpret, interpret_text
+        if not self.et_img.img:
+            self.et_interp.setText("No image yet — measure an empty-tank reference, then an object.")
+            return
+        tank = self.im_tank.value() if hasattr(self, "im_tank") else 10.0
+        r = interpret(self.et_img.img, self.et_img.n, tank)
+        self.et_img.set_overlay(r)
+        self.et_interp.setText(interpret_text(r, self.et_img.n) + f"<br><span style='color:#8e8e93'>Tank "
+                               f"diameter {tank:g} cm (set it on the Image tab).</span>")
 
     def et_save(self, r, partial=False, why=""):
         done = [p for p in r["pairs"] if p in r["res"] and not isinstance(r["res"][p][0], list)]
         if not done:
             return
         n, fs = r["n"], r["f"]
-        folder = os.path.join(ET_DIR, time.strftime("%Y%m%d_%H%M%S") + "_" +
-                              re.sub(r"[^A-Za-z0-9_-]+", "_", r["label"]).strip("_") + f"_n{n}_{r['pattern']}")
+        is_ref = r.get("kind") == "reference"
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        if is_ref:
+            folder = os.path.join(REF_DIR, self.et_ref_key(), stamp)
+        else:
+            folder = os.path.join(MEAS_DIR, stamp + "_" + (re.sub(r"[^A-Za-z0-9_-]+", "_", r["label"]).strip("_")
+                                                           or "run") + f"_n{n}_{r['pattern']}")
+        ref_folder = None if is_ref else self.et_ref_current()
         try:
             os.makedirs(folder, exist_ok=True)
             with open(os.path.join(folder, "data.csv"), "w", newline="", encoding="utf-8") as fh:
@@ -1067,7 +1237,8 @@ class ElectrodeTestMixin:
                         w.writerow([idx, a, b, r["wire"](a), r["wire"](b), f"{f:.6g}", f"{abs(z):.9g}",
                                     f"{math.degrees(math.atan2(z.imag, z.real)):.5f}", f"{z.real:.9g}",
                                     f"{z.imag:.9g}"])
-            meta = {"test": "Electrode Test", "label": r["label"], "time": r["time"],
+            meta = {"test": "Electrode Test", "kind": "reference" if is_ref else "measurement",
+                    "reference": ref_folder, "label": r["label"], "time": r["time"],
                     "duration_s": round(time.time() - r["t0"], 1), "complete": not partial, "abort_reason": why,
                     "electrodes": n, "pattern": r["pattern"], "pattern_name": PATTERNS[r["pattern"]][0],
                     "skip_k": self.et_k.value() if r["pattern"] == "skip" else None,
@@ -1081,14 +1252,30 @@ class ElectrodeTestMixin:
                                  "table_time": self.short["time"] if self.short else None}}
             with open(os.path.join(folder, "settings.json"), "w", encoding="utf-8") as fh:
                 json.dump(meta, fh, indent=1)
-            write_eidors(folder, n, fs, [{p: r["res"][p] for p in done}],
-                         {"test": "Electrode Test", "label": r["label"], "pattern": r["pattern"],
-                          "time": r["time"]})
+            out = write_eidors(folder, n, fs, [{p: r["res"][p] for p in done}],
+                               {"test": "Electrode Test", "label": r["label"], "pattern": r["pattern"],
+                                "time": r["time"]})
+            if ref_folder and os.path.isdir(os.path.join(ref_folder, "eidors")):
+                import shutil                       # the reference travels with the run for EIDORS
+                shutil.copytree(os.path.join(ref_folder, "eidors"), os.path.join(out, "reference"),
+                                dirs_exist_ok=True)
         except (OSError, ValueError) as ex:
             QMessageBox.warning(self, "Electrode Test", f"Could not save the results:\n{ex}")
             return
         self.et_last_dir = folder
         self.et_open_btn.setEnabled(True)
+        if is_ref:
+            self.et_ref_sel[self.et_ref_key()] = folder
+            self.et_status.setText(f"<span style='color:{GREEN}'>Empty-tank reference saved</span> — "
+                                   "measurements of this pattern are now compared with it.")
+            self.log(f"Empty-tank reference saved to {folder}", "ok")
+            self.et_ref_refresh()
+            if hasattr(self, "im_refresh"):
+                self.im_refresh()
+            return
+        self.et_show_image(folder, ref_folder)
+        if hasattr(self, "im_refresh"):
+            self.im_refresh()
         zs = [abs(r["res"][p][len(fs) // 2]) for p in done]
         self.et_status.setText(f"{'Partial · ' if partial else ''}{len(done)} pairs · |Z| {min(zs):.4g} … "
                                f"{max(zs):.4g} Ω · saved with EIDORS export — <b>Open folder</b>")
@@ -1136,12 +1323,41 @@ class ElectrodeTestMixin:
         self.et_p1.setText(txt)
         status = {p: RED for p in bad if p <= n}
         status.update({p: ORANGE for p in unc if p <= n and score < 0.85})
+        prev = self.et_map if self.et_map and len(self.et_map) == n else None
+        if prev and self.et_same_ring(order, prev):
+            # same ring as the saved order: keep it (it may carry the direction found in step 2)
+            self.et_p["map"] = prev
+            self.et_ptank.update_view(mapping=prev, expected=wiring_reference(prev)[0], status=status)
+            self.et_pres.setText(f"<span style='color:{GREEN}'><b>Same order as the saved electrode order ✓</b>"
+                                 "</span> — nothing changed in the wiring.")
+            self.et_apply_map_btn.setEnabled(False)
+            return
         self.et_p["map"] = order
-        self.et_p["source"] = "saline order"
+        self.et_p["source"] = "saline order (latest test)"
         self.et_ptank.update_view(mapping=order, expected=ref, status=status)
-        self.et_pres.setText("Found order shown with E1 at the top and the numbers clockwise. Save it, or run "
-                             "step 2 first to check where E1 sits and the direction.")
-        self.et_apply_map_btn.setEnabled(True)
+        if score >= 0.85 and not bad:
+            self.et_apply_mapping()                     # the latest clear result becomes the order in use
+            self.et_pres.setText(f"<span style='color:{GREEN}'><b>Saved as the electrode order</b></span> — the "
+                                 "Electrode Test now measures in this order"
+                                 + (" (the previous order was replaced)" if prev else "")
+                                 + ". E1 is assumed at the top, numbers clockwise; step 2 can confirm that.")
+        else:
+            self.et_pres.setText(f"<span style='color:{ORANGE}'>Not saved automatically: the result is not clear "
+                                 "enough.</span> Repeat with more samples per pair, or press 'Save electrode order' "
+                                 "if it looks right.")
+            self.et_apply_map_btn.setEnabled(True)
+
+    @staticmethod
+    def et_same_ring(a, b):
+        """Same electrodes around the tank, ignoring where the ring starts and its direction."""
+        if len(a) != len(b):
+            return False
+
+        def canon(seq):
+            i0 = seq.index(min(seq))
+            seq = list(seq[i0:]) + list(seq[:i0])
+            return [seq[0]] + seq[1:][::-1] if seq[1] > seq[-1] else seq
+        return canon(list(a)) == canon(list(b))
 
     def et_save_position_data(self, r, res):
         """Saline-order raw data, so it can be checked or sent for analysis."""

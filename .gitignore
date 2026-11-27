@@ -13,3 +13,5 @@ shortcal/
 calibration*.json
 electrode_test/
 electrode_map.json
+photos_unused/
+*.rar

@@ -10,8 +10,12 @@
 % Electrode 1..n of the tank must be in the same order and direction as in the EIDORS model
 % (check with show_fem(imdl.fwd_model, [0 1]) - it numbers the electrodes).
 
-ref_folder = 'PATH\TO\REFERENCE\eidors';
-obj_folder = 'PATH\TO\OBJECT\eidors';
+here = fileparts(mfilename('fullpath'));
+obj_folder = here;                                   % this run
+ref_folder = fullfile(here, 'reference');            % its empty-tank reference (copied by the app)
+if ~exist(fullfile(ref_folder, 'eidors_meas.csv'), 'file')
+    error('No reference next to this run - set ref_folder to an empty-tank export.');
+end
 
 [stim, vh, info] = load_eidors(ref_folder);                       % middle frequency, |Z|
 [stim2, vi]      = load_eidors(obj_folder, info.selected_frequency_Hz);

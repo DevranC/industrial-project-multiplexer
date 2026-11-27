@@ -1,0 +1,85 @@
+# 16-Electrode Impedance Test Bench
+
+Test bench and control software for a 16-electrode saline tank. Two analog multiplexers route any pair of
+electrodes to an AD5933 impedance converter, so every electrode pair can be measured automatically. From
+these measurements the software produces a difference image of the tank and exports the data for EIDORS.
+
+This repository covers the **breadboard test setup** we used to bring up and verify the system before moving
+to the PCB.
+
+> **Project:** [project / course name] · **Team:** [names] · **Supervisor:** [name] · **Institution:** [university]
+
+![Test setup](docs/photos/test_setup_overview.jpg)
+
+## What it does
+
+- Selects electrode pairs through an MCP23017 I/O expander and two ADG1606 16:1 multiplexers
+- Measures impedance with the EVAL-AD5933EBZ (single frequency or frequency sweep)
+- Removes the multiplexer and wiring resistance from every measurement (ShortCal)
+- Finds wiring mistakes: the electrode order around the tank is detected from a saline-only measurement
+- Measures all electrode pairs with selectable patterns and saves the data with every setting used
+- Shows a difference image (object vs. empty tank) and estimates the object's position, size and shape
+- Exports every run in a form that loads directly into EIDORS (MATLAB / Octave)
+
+![Measurement, image and interpretation](docs/gifs/3_measurement_image_interpretation.gif)
+
+## Results so far
+
+With a 10 cm tank and 16 electrodes at 30 kHz, an empty tank measured one minute after the reference changes
+the data by at most 0.27 %. A plastic or aluminium object changes it by 5–15 %, which puts the objects at
+15–28 times the noise level in the image. Plastic shows up as less conductive (blue), aluminium as more
+conductive (red), and a plastic rod placed at electrode 5 is found next to electrode 5.
+
+![Image tab with real measurements](docs/gifs/4_image_tab_real_data.gif)
+
+Details and numbers: [docs/testing.md](docs/testing.md).
+
+## Getting started
+
+1. Install the EVAL-AD5933EBZ evaluation software from Analog Devices (it installs the USB driver and the
+   board firmware).
+2. Double-click `baslat.bat`. A start-up check looks for everything else (Python packages, the 32-bit helper
+   for the ADI driver, arduino-cli) and offers to install what is missing. When everything is there, the app
+   opens directly.
+3. Upload `mux_test/mux_test.ino` to the Arduino from the **Multiplexer** tab (Verify / Upload).
+4. Connect the Arduino and the AD5933, calibrate the gain factor on the **AD5933 Impedance** tab, then follow
+   the steps on the **Electrode Test** tab.
+
+The full measurement procedure is in [docs/testing.md](docs/testing.md).
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/hardware.md](docs/hardware.md) | Components, wiring tables, signal path, assembly and soldering notes, problems we ran into |
+| [docs/software.md](docs/software.md) | Installation, the app tab by tab, calibration chain, data files, image reconstruction, EIDORS |
+| [docs/testing.md](docs/testing.md) | Step-by-step tank test, first results, tips for better images |
+
+## Repository layout
+
+```
+mux_app.py            entry point of the app
+main_window.py        main window (pages, Arduino / mux control, AD5933 sweeps, charts)
+electrodetest.py      Electrode Test tab (patterns, position check, references)
+imagetab.py           Image tab (difference image, interpretation)
+reconstruct.py        2D FEM model and difference reconstruction
+electrodes.py         measurement patterns, ring-order and metal detection
+shortcal.py           ShortCal and drift check
+alltest.py            All Test tab
+wiringtest.py         Wiring Test tab (MCP pin test, address-line test)
+calibration.py        calibration maths (no GUI)
+hardware.py           serial link, arduino-cli runner, AD5933 bridge client
+ad5933_bridge.py      32-bit helper that talks to the ADI USB driver
+eidors_export.py      EIDORS export
+eidors_tools/         MATLAB / Octave loader and example
+mux_test/             Arduino sketch
+start.py, deps.py     start-up dependency check
+docs/                 documentation, photos, screenshots
+```
+
+## Requirements
+
+- Windows 10/11, Python 3.9+ (64-bit) with PySide6, pyserial and numpy
+- A 32-bit Python for the AD5933 bridge (installed by the start-up check)
+- EVAL-AD5933EBZ evaluation software (USB driver and firmware)
+- arduino-cli with the Arduino AVR core (only for compiling and uploading the sketch)

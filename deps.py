@@ -104,6 +104,11 @@ def check_pyside():
     return ok, "PySide6 (Qt user interface)" if ok else "PySide6 is not installed"
 
 
+def check_numpy():
+    ok = has_module("numpy")
+    return ok, "numpy (difference image)" if ok else "numpy is not installed"
+
+
 def check_serial():
     ok = has_module("serial")
     return ok, "pyserial (Arduino serial link)" if ok else "pyserial is not installed"
@@ -145,6 +150,7 @@ CHECKS = [
      "runs the app"),
     ("pyside", "PySide6", True, check_pyside, ("pip", ["PySide6"]), "user interface and charts"),
     ("serial", "pyserial", True, check_serial, ("pip", ["pyserial"]), "serial link to the Arduino"),
+    ("numpy", "numpy", True, check_numpy, ("pip", ["numpy"]), "difference image on the Image tab"),
     ("py32", "32-bit Python helper", True, check_py32, ("py32",), "talks to the AD5933 board (ADI driver is 32-bit)"),
     ("adi", "ADI AD5933 evaluation software / USB driver", True, check_adi_driver, ("url", ADI_URL,
      "Download and install the EVAL-AD5933EBZ evaluation software from analog.com (it installs the USB driver "

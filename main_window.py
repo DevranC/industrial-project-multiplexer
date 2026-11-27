@@ -16,7 +16,7 @@ from PySide6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis
 from PySide6.QtCore import QMargins, QPointF, QTimer, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QTextCursor
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QHeaderView,
+    QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QHeaderView,
     QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QRadioButton, QScrollArea,
     QSizePolicy, QSpinBox, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -32,9 +32,10 @@ from shortcal import ShortCalMixin
 from alltest import AllTestMixin
 from wiringtest import WiringTestMixin
 from electrodetest import ElectrodeTestMixin
+from imagetab import ImageTabMixin
 
 
-class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, QMainWindow):
+class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, ImageTabMixin, QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Impedance Test Panel — MCP23017 · ADG1606 · AD5933")
@@ -104,6 +105,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, QMa
         self.tabs.addTab(self.build_alltest_page(), "All Test")
         self.tabs.addTab(self.build_wiring_page(), "Wiring Test")
         self.tabs.addTab(self.build_electrode_page(), "Electrode Test")
+        self.tabs.addTab(self.build_image_page(), "Image")
         self.tabs.currentChanged.connect(lambda *_: self.at_refresh())
 
         split = QSplitter(Qt.Vertical)
@@ -1451,7 +1453,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, QMa
             "verify_ohm": self.e_verify,
             "at_sweeps": self.at_reps, "at_wait": self.at_wait, "at_shortcal_first": self.at_sc_cb,
             "et_freq": self.et_freq, "et_samples": self.et_avg, "et_repeats": self.et_reps, "et_wait": self.et_wait,
-            "et_skip_k": self.et_k, "et_single": self.et_single,
+            "et_skip_k": self.et_k, "et_single": self.et_single, "tank_cm": self.im_tank,
         }
 
     def get_settings(self):
@@ -1461,7 +1463,7 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, QMa
                 out[k] = wdg.text()
             elif isinstance(wdg, QComboBox):
                 out[k] = wdg.currentIndex()
-            elif isinstance(wdg, QSpinBox):
+            elif isinstance(wdg, (QSpinBox, QDoubleSpinBox)):
                 out[k] = wdg.value()
             else:
                 out[k] = wdg.isChecked()
@@ -1484,6 +1486,8 @@ class Main(ShortCalMixin, AllTestMixin, WiringTestMixin, ElectrodeTestMixin, QMa
                         wdg.setCurrentIndex(int(v))
                 elif isinstance(wdg, QSpinBox):
                     wdg.setValue(int(v))
+                elif isinstance(wdg, QDoubleSpinBox):
+                    wdg.setValue(float(v))
                 elif isinstance(wdg, QRadioButton):
                     (wdg if v else {self.clk_int: self.clk_ext, self.cal_multi: self.cal_mid,
                              self.et_single: self.et_sweep_rb}[wdg]).setChecked(True)
