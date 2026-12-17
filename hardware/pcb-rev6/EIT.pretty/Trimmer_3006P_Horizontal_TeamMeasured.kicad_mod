@@ -1,0 +1,180 @@
+(footprint "Trimmer_3006P_Horizontal_TeamMeasured"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "3006P 20k 10-turn trimmer, horizontal, adjustment screw at the pin-3 end. Pin 1-3 12.70 mm (Bourns 3006 datasheet), wiper pin 2 5.24 mm from pin 3 and 2.54 mm off the row as measured on the team's part (paper test 3b, 27.11.2026). Body 19.05 x 4.83 mm, pin 3 to screw-end face 3.30 mm. Drill 0.9 / pad 1.6.")
+	(tags "trimmer potentiometer 3006P multi-turn")
+	(property "Reference" "REF**"
+		(at 5 -2.49 0)
+		(layer "F.SilkS")
+		(uuid "503e690e-dd57-5898-8c98-15ef6b247c10")
+		(effects
+			(font
+				(size 1.2 1.2)
+				(thickness 0.18)
+			)
+		)
+	)
+	(property "Value" "Trimmer_3006P_Horizontal_TeamMeasured"
+		(at 5 5.54 0)
+		(layer "F.Fab")
+		(uuid "e7951f9c-50dc-5a67-924f-096c10e696fa")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5f21971f-3c2a-543d-a6d9-48c9fdfd9083")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.18)
+			)
+		)
+	)
+	(property "Description" "3006P 20k 10-turn trimmer, horizontal, adjustment screw at the pin-3 end. Pin 1-3 12.70 mm (Bourns 3006 datasheet), wiper pin 2 5.24 mm from pin 3 and 2.54 mm off the row as measured on the team's part (paper test 3b, 27.11.2026). Body 19.05 x 4.83 mm, pin 3 to screw-end face 3.30 mm. Drill 0.9 / pad 1.6."
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "81cfcba0-ee0d-5d83-94c4-2f4203b67007")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.18)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -3.35 -1.19)
+		(end 16.3 4.24)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "53f01d17-3b4a-5d4b-917c-3cc9c1be0aeb")
+	)
+	(fp_rect
+		(start 16.3 0.825)
+		(end 17.52 2.225)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "e2822b87-5f9a-55b4-b5f4-048017691159")
+	)
+	(fp_rect
+		(start -3.6 -1.44)
+		(end 17.77 4.49)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "14342352-2494-5ad3-ba96-7b6f18889ea0")
+	)
+	(fp_rect
+		(start -3.05 -0.89)
+		(end 16 3.94)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "bde17b16-9eca-5051-a571-03c735f2ddd5")
+	)
+	(fp_text user "1"
+		(at -1.85 0 0)
+		(layer "F.SilkS")
+		(uuid "bb233736-ba06-5703-bfa0-c1a18f8e8274")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text user "3"
+		(at 14.55 0 0)
+		(layer "F.SilkS")
+		(uuid "2f049550-e592-5141-a261-b9eb5d26810e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text user "2"
+		(at 5.61 2.54 0)
+		(layer "F.SilkS")
+		(uuid "b2e36681-d4d8-5681-a635-a1fe5fe8901f")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text user "ADJ"
+		(at 19.4 1.525 0)
+		(layer "F.SilkS")
+		(uuid "b01f0c2e-99da-5ae8-bb5b-9823e1b586bd")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text user "${REFERENCE}"
+		(at 5 -0.29 0)
+		(layer "F.Fab")
+		(uuid "2f978169-edc6-5532-8a54-5932771809a7")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 1.6 1.6)
+		(drill 0.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "80f88d91-8802-5e34-a681-67a2c4191fcc")
+	)
+	(pad "2" thru_hole circle
+		(at 7.46 2.54)
+		(size 1.6 1.6)
+		(drill 0.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a257e1b3-40f3-5fa7-8dbc-702ec2fc276d")
+	)
+	(pad "3" thru_hole circle
+		(at 12.7 0)
+		(size 1.6 1.6)
+		(drill 0.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "e9139b90-ce94-546b-8b26-76219c77b23c")
+	)
+	(embedded_fonts no)
+)

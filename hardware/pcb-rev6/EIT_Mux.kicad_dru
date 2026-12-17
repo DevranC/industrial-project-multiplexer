@@ -1,0 +1,52 @@
+(version 1)
+# EIT_Mux Rev4 (unchanged from Rev3) - custom design rules for JLCPCB 2-layer, 1 oz, 1.6 mm FR-4.
+# Values keep a margin above the JLCPCB capability limits (Nov 2026):
+#   JLCPCB min trace/space 0.10/0.10 mm, via hole 0.30 (std), PTH hole-to-copper 0.28 (0.35 rec.),
+#   hole-to-hole 0.45 (pads), copper-to-edge 0.20 (routed), silkscreen line 0.15, text 1.0 mm.
+
+(rule "Analog nets: 0.30 mm clearance"
+  (condition "A.NetClass == 'Analog'")
+  (constraint clearance (min 0.3mm)))
+
+(rule "GND pour clearance 0.30 mm"
+  (condition "A.Type == 'Zone' && A.NetName == '/GND'")
+  (constraint clearance (min 0.3mm)))
+
+(rule "M3 mounting holes: copper keep-back 2.0 mm"
+  (condition "A.Pad_Type == 'NPTH, mechanical'")
+  (constraint hole_clearance (min 2.0mm))
+  (constraint clearance (min 2.0mm)))
+
+(rule "Plated hole to other copper 0.35 mm"
+  (condition "A.isPlated()")
+  (constraint hole_clearance (min 0.35mm)))
+
+(rule "Hole to hole 0.50 mm"
+  (constraint hole_to_hole (min 0.5mm)))
+
+(rule "PTH annular ring >= 0.25 mm (vias >= 0.15 mm)"
+  (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
+  (constraint annular_width (min 0.25mm)))
+
+(rule "Via annular ring"
+  (condition "A.Type == 'Via'")
+  (constraint annular_width (min 0.15mm)))
+
+(rule "Track width >= 0.25 mm"
+  (condition "A.Type == 'Track'")
+  (constraint track_width (min 0.25mm)))
+
+(rule "Copper to board edge 0.50 mm"
+  (constraint edge_clearance (min 0.5mm)))
+
+(rule "Silkscreen text >= 1.0 mm / 0.15 mm"
+  (layer "?.Silkscreen")
+  (constraint text_height (min 1.0mm))
+  (constraint text_thickness (min 0.15mm)))
+
+# Rev 6B: ADG1606BRUZ TSSOP-28 (pitch 0.65 mm, pad 0.40 mm -> 0.25 mm gap between neighbouring pads).
+# The 0.30 mm analog clearance above cannot apply between two pins of the same package; this rule only
+# relaxes pad-to-pad clearance inside U1..U4 (JLCPCB min. spacing 0.10 mm). Tracks keep 0.30 mm.
+(rule "ADG1606 TSSOP: pad-to-pad inside the package 0.20 mm"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && ((A.memberOfFootprint('U1') && B.memberOfFootprint('U1')) || (A.memberOfFootprint('U2') && B.memberOfFootprint('U2')) || (A.memberOfFootprint('U3') && B.memberOfFootprint('U3')) || (A.memberOfFootprint('U4') && B.memberOfFootprint('U4')))")
+  (constraint clearance (min 0.2mm)))

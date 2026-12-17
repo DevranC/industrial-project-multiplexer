@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "EIT")(type "KiCad")(uri "${KIPRJMOD}/EIT.pretty")(options "")(descr "EIT multiplexer custom footprints"))
+)

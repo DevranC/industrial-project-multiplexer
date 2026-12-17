@@ -10,7 +10,7 @@ The PCB design will be added as its own chapter.
 |---|---|---|
 | 1 | [System overview](overview.md) | Measurement principle, signal path, main components, how the parts work together |
 | 2 | [Test bench hardware](hardware.md) | Wiring tables, electrode map, tank, assembly and soldering, bring-up checks |
-| 3 | [PCB design](pcb-design.md) | *In progress* – schematic, layout, differences to the test bench |
+| 3 | [PCB design](pcb-design.md) | Schematic, layout, revisions, differences to the test bench |
 | 4 | [Arduino firmware](firmware.md) | Serial commands, replies, MCP23017 register use, pin-test protocol |
 | 5 | [Control software](software.md) | Installation, every tab of the app with screenshots, architecture |
 | 6 | [Calibration](calibration.md) | Gain factor, ShortCal, drift check, empty-tank reference, when to repeat what |
@@ -18,7 +18,7 @@ The PCB design will be added as its own chapter.
 | 8 | [Data formats](data-formats.md) | Every file the software writes, column by column, and the EIDORS export |
 | 9 | [Troubleshooting](troubleshooting.md) | Faults we met during bring-up and how to find them, common error messages |
 
-A printable summary of the test-bench work is in [report.pdf](report.pdf).
+The final project report is in [final-report.pdf](final-report.pdf).
 
 ## Project status
 
@@ -27,7 +27,7 @@ A printable summary of the test-bench work is in [report.pdf](report.pdf).
 | Breadboard test bench (Arduino, MCP23017, 2 × ADG1606, EVAL-AD5933EBZ) | working, documented |
 | Control software (calibration, wiring tests, electrode test, imaging, EIDORS export) | working, documented |
 | Saline-tank measurements and difference images | first results, see chapter 7 |
-| PCB | in design |
+| PCB | designed (Rev 6), not yet tested on hardware |
 | 4-terminal measurement, 3D reconstruction in EIDORS | planned |
 
 ## Folder layout
@@ -36,12 +36,12 @@ A printable summary of the test-bench work is in [report.pdf](report.pdf).
 docs/
   README.md            this page
   overview.md … troubleshooting.md   chapters
-  report.pdf           printable report of the test-bench phase
+  final-report.pdf     final project report
   figures/             block diagram, software architecture
   photos/              photos of the test setup, tank and assembly
   screenshots/         screenshots of the application
   gifs/                short recordings of the main workflows
-  tools/               scripts that regenerate the figures and report.pdf
+  tools/               scripts that regenerate the figures and the test-bench report
 ```
 
 ## Conventions

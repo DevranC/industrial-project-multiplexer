@@ -16,3 +16,6 @@ electrode_map.json
 photos_unused/
 *.rar
 pin_map.json
+
+# JLCPCB placement file of the PCB
+!hardware/**/*.csv

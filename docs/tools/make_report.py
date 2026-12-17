@@ -147,7 +147,7 @@ def table(n, caption, head, rows):
 HTML = f"""<html><head><style>{CSS}</style></head><body>
 <br><br><h1 align="center" style="font-size:22pt;">A 16-Electrode Impedance Test Bench<br>for Saline-Tank Electrical Impedance Tomography</h1>
 <p align="center" style="font-size:12pt;">Hardware bring-up, control software and first difference images</p>
-<p align="center" style="font-size:11pt; margin-top:18px;">[Author names]<br>[Course / project] · [Institution]<br>Supervisor: [name]</p>
+<p align="center" style="font-size:11pt; margin-top:18px;">Industrial Project · Faculty of Electrical Engineering, THWS<br>Supervisor: Prof. Dr. Mark Eberspächer</p>
 <p align="center" style="font-size:11pt;">November 2026</p>
 <br>
 <p><b>Abstract.</b> We describe a breadboard test bench that measures the impedance between any two of 16

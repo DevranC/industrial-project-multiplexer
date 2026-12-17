@@ -4,10 +4,11 @@ Test bench and control software for a 16-electrode saline tank. Two analog multi
 electrodes to an AD5933 impedance converter, so every electrode pair can be measured automatically. From
 these measurements the software produces a difference image of the tank and exports the data for EIDORS.
 
-This repository currently covers the **breadboard test setup** we used to bring up and verify the system;
-the PCB design will be added to the documentation as it progresses.
+The repository contains the control software and firmware, the documentation of the breadboard test bench
+used to bring up and verify the system, and the design files of the PCB (KiCad).
 
-> **Project:** [project / course name] · **Team:** [names] · **Supervisor:** [name] · **Institution:** [university]
+> **Project:** Industrial Project, Faculty of Electrical Engineering, THWS (Technische Hochschule
+> Würzburg-Schweinfurt), winter semester 2026/27, four-person student team · **Supervisor:** Prof. Dr. Mark Eberspächer
 
 ![Test setup](docs/photos/test_setup_overview.jpg)
 
@@ -55,7 +56,7 @@ The full documentation is in [docs/](docs/README.md):
 |---|---|
 | 1 | [System overview](docs/overview.md) |
 | 2 | [Test bench hardware](docs/hardware.md) |
-| 3 | [PCB design](docs/pcb-design.md) *(in progress)* |
+| 3 | [PCB design](docs/pcb-design.md) |
 | 4 | [Arduino firmware](docs/firmware.md) |
 | 5 | [Control software](docs/software.md) |
 | 6 | [Calibration](docs/calibration.md) |
@@ -63,7 +64,16 @@ The full documentation is in [docs/](docs/README.md):
 | 8 | [Data formats](docs/data-formats.md) |
 | 9 | [Troubleshooting](docs/troubleshooting.md) |
 
-A printable report of the test-bench phase: [docs/report.pdf](docs/report.pdf).
+The final project report (design, test bench, PCB, results): [docs/final-report.pdf](docs/final-report.pdf).
+
+## Hardware files
+
+```
+hardware/
+  pcb-rev6/                    KiCad project of the PCB (schematic, layout, footprints, JLCPCB placement file)
+  schematic/                   complete system schematic as PDF (Rev 5B)
+  bill-of-materials.docx       components used
+```
 
 ## Repository layout
 
