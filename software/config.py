@@ -10,7 +10,7 @@ import re
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-SKETCH_DIR = os.path.join(APP_DIR, "mux_test")
+SKETCH_DIR = os.path.join(os.path.dirname(APP_DIR), "firmware", "mux_test")
 
 
 SKETCH_FILE = os.path.join(SKETCH_DIR, "mux_test.ino")

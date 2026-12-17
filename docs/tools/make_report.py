@@ -61,10 +61,10 @@ def block_diagram(path):
 
 
 def results_grid(path):
-    sys.path.insert(0, ROOT)
+    sys.path.insert(0, os.path.join(ROOT, "software"))
     from PySide6.QtWidgets import QApplication
     import imagetab as IT
-    base = os.path.join(ROOT, "electrode_test", "measurements")
+    base = os.path.join(ROOT, "software", "electrode_test", "measurements")
     names = [("emptytank1", "(a) empty tank vs. reference"), ("aluobject", "(b) aluminium block"),
              ("plastic_object", "(c) plastic object"), ("plaasticpos2", "(d) plastic object at electrode 5")]
     tiles = []

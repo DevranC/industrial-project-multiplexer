@@ -48,7 +48,7 @@ Details and numbers: [chapter 7](docs/testing.md).
 2. Double-click `run.bat`. A start-up check looks for everything else (Python packages, the 32-bit helper
    for the ADI driver, arduino-cli) and offers to install what is missing. When everything is there, the app
    opens directly.
-3. Upload `mux_test/mux_test.ino` to the Arduino from the **Multiplexer** tab (Verify / Upload).
+3. Upload `firmware/mux_test/mux_test.ino` to the Arduino from the **Multiplexer** tab (Verify / Upload).
 4. Connect the Arduino and the AD5933, calibrate the gain factor on the **AD5933 Impedance** tab, then follow
    the steps on the **Electrode Test** tab.
 
@@ -96,24 +96,32 @@ hardware/
 ## Repository layout
 
 ```
-mux_app.py            entry point of the app
-main_window.py        main window (pages, Arduino / mux control, AD5933 sweeps, charts)
-electrodetest.py      Electrode Test tab (patterns, position check, references)
-imagetab.py           Image tab (difference image, interpretation)
-reconstruct.py        2D FEM model and difference reconstruction
-electrodes.py         measurement patterns, ring-order and metal detection
-shortcal.py           ShortCal and drift check
-alltest.py            All Test tab
-wiringtest.py         Wiring Test tab (MCP pin test, address-line test)
-calibration.py        calibration maths (no GUI)
-hardware.py           serial link, arduino-cli runner, AD5933 bridge client
-ad5933_bridge.py      32-bit helper that talks to the ADI USB driver
-eidors_export.py      EIDORS export
-eidors_tools/         MATLAB / Octave loader and example
-mux_test/             Arduino sketch
-start.py, deps.py     start-up dependency check
-docs/                 documentation, photos, screenshots
+run.bat                 starts the app (start-up check, then the main window)
+software/               control software (Python / PySide6)
+  mux_app.py            entry point of the app
+  main_window.py        main window (pages, Arduino / mux control, AD5933 sweeps, charts)
+  electrodetest.py      Electrode Test tab (patterns, position check, references)
+  imagetab.py           Image tab (difference image, interpretation)
+  reconstruct.py        2D FEM model and difference reconstruction
+  electrodes.py         measurement patterns, ring-order and metal detection
+  shortcal.py           ShortCal and drift check
+  alltest.py            All Test tab
+  wiringtest.py         Wiring Test tab (MCP pin test, address-line test)
+  pinsettings.py        Pin settings dialog (MCP23017 to ADG1606 wiring)
+  calibration.py        calibration maths (no GUI)
+  hardware.py           serial link, arduino-cli runner, AD5933 bridge client
+  ad5933_bridge.py      32-bit helper that talks to the ADI USB driver
+  eidors_export.py      EIDORS export
+  config.py, widgets.py shared constants and UI helpers
+  start.py, deps.py     start-up dependency check
+  default_settings.json default settings of the user interface
+  eidors_tools/         MATLAB / Octave loader and example
+firmware/mux_test/      Arduino sketch
+hardware/               PCB (KiCad), complete schematic, bill of materials
+docs/                   documentation, report, photos, screenshots
 ```
+
+Measurement data, calibrations and the electrode map are written inside `software/` and are not tracked by git.
 
 ## Requirements
 

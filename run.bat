@@ -9,9 +9,9 @@ if errorlevel 1 goto nopython
 
 where pythonw >nul 2>nul
 if errorlevel 1 (
-    python "%~dp0start.py" %*
+    python "%~dp0software\start.py" %*
 ) else (
-    start "" pythonw "%~dp0start.py" %*
+    start "" pythonw "%~dp0software\start.py" %*
 )
 exit /b
 

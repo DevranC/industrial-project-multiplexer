@@ -1,6 +1,6 @@
 # 4. Arduino firmware
 
-The Arduino runs `mux_test/mux_test.ino`. It has one job: translate short text commands from the PC into
+The Arduino runs `firmware/mux_test/mux_test.ino`. It has one job: translate short text commands from the PC into
 register writes on the MCP23017, and report back what it did. All measurement logic is in the PC software.
 
 ## Interface

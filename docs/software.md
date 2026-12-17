@@ -24,7 +24,7 @@ executes simple commands; all logic is in the application.
 
 ## Installation
 
-Start the app with `run.bat`. It runs a start-up check (`start.py`) that looks for:
+Start the app with `run.bat`. It runs a start-up check (`software/start.py`) that looks for:
 
 | Item | Needed for | Installed by the check |
 |---|---|---|
@@ -166,7 +166,7 @@ twice. `calibration.py`, `electrodes.py` and `reconstruct.py` contain no GUI cod
 
 ### Arduino sketch
 
-`mux_test/mux_test.ino` accepts text commands (115200 baud, newline); the full protocol is in
+`firmware/mux_test/mux_test.ino` accepts text commands (115200 baud, newline); the full protocol is in
 [chapter 4](firmware.md):
 
 | Command | Action |

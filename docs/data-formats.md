@@ -1,7 +1,8 @@
 # 8. Data formats
 
 Everything the software writes is plain text (CSV or JSON) so it can be opened in Excel, Python or MATLAB. A
-measurement folder always holds the data **and** the settings it was taken with.
+measurement folder always holds the data **and** the settings it was taken with. All paths below are relative
+to the `software/` folder.
 
 ## Overview
 
