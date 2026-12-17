@@ -11,7 +11,7 @@ something does not work, see [chapter 9](troubleshooting.md).
 - Fill the tank with saline to the same level every time (the electrodes should be fully covered).
   Write down the salt concentration.
 - Connect the Arduino and the EVAL-AD5933EBZ by USB. Close the ADI evaluation software (it locks the board).
-- Start the app with `baslat.bat`.
+- Start the app with `run.bat`.
 
 ### 2. Calibrate
 
@@ -43,7 +43,7 @@ something does not work, see [chapter 9](troubleshooting.md).
 - For several objects, take a new reference every few minutes: the saline drifts with temperature and
   movement.
 
-## First results
+## Results
 
 Setup: 16 electrodes, 10 cm tank, *All pairs* (120 pairs), 30 kHz, 5 samples per pair, ShortCal applied,
 one empty-tank reference. All images use the same fixed colour scale (±1).

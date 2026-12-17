@@ -3,7 +3,7 @@ Impedance Test Panel
   - Multiplexer: Arduino + MCP23017 (0x20) + 2 x ADG1606 (serial, sketch mux_test/mux_test.ino)
   - AD5933:      EVAL-AD5933EBZ over its own USB (ADI driver, via ad5933_bridge.py in 32-bit Python)
 
-Run:  baslat.bat   (or: python mux_app.py)
+Run:  run.bat   (or: python mux_app.py)
 Needs: Python 3 64-bit + PySide6 + pyserial, arduino-cli (for Verify/Upload),
        a 32-bit Python for the AD5933 bridge (uv python install cpython-3.12-windows-x86-none)
 """

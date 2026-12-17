@@ -24,11 +24,11 @@ executes simple commands; all logic is in the application.
 
 ## Installation
 
-Start the app with `baslat.bat`. It runs a start-up check (`start.py`) that looks for:
+Start the app with `run.bat`. It runs a start-up check (`start.py`) that looks for:
 
 | Item | Needed for | Installed by the check |
 |---|---|---|
-| Python 3.9+ 64-bit | the app | no (link to python.org; `baslat.bat` can install it with winget) |
+| Python 3.9+ 64-bit | the app | no (link to python.org; `run.bat` can install it with winget) |
 | PySide6, pyserial, numpy | user interface, serial link, image reconstruction | yes (pip) |
 | 32-bit Python helper | the ADI USB driver is a 32-bit DLL | yes (uv) |
 | ADI USB driver + AD5933 firmware | talking to the EVAL-AD5933EBZ | no (link to the ADI evaluation software) |

@@ -1,11 +1,17 @@
-# 16-Electrode Impedance Test Bench
+# 16-Electrode Multiplexer for Electrical Impedance Tomography (EIT)
 
-Test bench and control software for a 16-electrode saline tank. Two analog multiplexers route any pair of
-electrodes to an AD5933 impedance converter, so every electrode pair can be measured automatically. From
-these measurements the software produces a difference image of the tank and exports the data for EIDORS.
+Electrical impedance tomography estimates the conductivity inside an object from impedance measurements
+between electrodes on its boundary. This project connects an AD5933 impedance converter to any pair of 16
+electrodes in a saline test tank: analog multiplexers, controlled by an Arduino through an I/O expander, switch
+the electrodes, and a Python application runs the whole measurement, from wiring checks and calibration to the
+difference image and the export for EIDORS.
 
-The repository contains the control software and firmware, the documentation of the breadboard test bench
-used to bring up and verify the system, and the design files of the PCB (KiCad).
+This repository contains:
+
+- the **control software** (Python / PySide6) and the **Arduino firmware**,
+- the **documentation** of the breadboard test bench that was used to bring up and verify the system,
+- the **PCB design** in KiCad, the complete system schematic and the bill of materials,
+- the **final project report**.
 
 > **Project:** Industrial Project, Faculty of Electrical Engineering, THWS (Technische Hochschule
 > Würzburg-Schweinfurt), winter semester 2026/27, four-person student team · **Supervisor:** Prof. Dr. Mark Eberspächer
@@ -24,10 +30,10 @@ used to bring up and verify the system, and the design files of the PCB (KiCad).
 
 ![Measurement, image and interpretation](docs/gifs/3_measurement_image_interpretation.gif)
 
-## Results so far
+## Results
 
-With a 10 cm tank and 16 electrodes at 30 kHz, an empty tank measured one minute after the reference changes
-the data by at most 0.27 %. A plastic or aluminium object changes it by 5–15 %, which puts the objects at
+All 120 electrode pairs are measured in about 30 s. With a 10 cm tank and 16 electrodes at 30 kHz, an empty
+tank measured one minute after the reference changes the data by at most 0.27 %. A plastic or aluminium object changes it by 5–15 %, which puts the objects at
 15–28 times the noise level in the image. Plastic shows up as less conductive (blue), aluminium as more
 conductive (red), and a plastic rod placed at electrode 5 is found next to electrode 5.
 
@@ -39,7 +45,7 @@ Details and numbers: [chapter 7](docs/testing.md).
 
 1. Install the EVAL-AD5933EBZ evaluation software from Analog Devices (it installs the USB driver and the
    board firmware).
-2. Double-click `baslat.bat`. A start-up check looks for everything else (Python packages, the 32-bit helper
+2. Double-click `run.bat`. A start-up check looks for everything else (Python packages, the 32-bit helper
    for the ADI driver, arduino-cli) and offers to install what is missing. When everything is there, the app
    opens directly.
 3. Upload `mux_test/mux_test.ino` to the Arduino from the **Multiplexer** tab (Verify / Upload).
@@ -66,7 +72,19 @@ The full documentation is in [docs/](docs/README.md):
 
 The final project report (design, test bench, PCB, results): [docs/final-report.pdf](docs/final-report.pdf).
 
+## Project status
+
+| Part | Status |
+|---|---|
+| Breadboard test bench (Arduino, MCP23017, 2 × ADG1606, EVAL-AD5933EBZ) | working, documented |
+| Control software and firmware | working, documented |
+| Saline-tank measurements and difference images | done, see [chapter 7](docs/testing.md) |
+| PCB (4 × ADG1606, 2 × MCP23017, negative supply) | designed in KiCad, not yet manufactured or tested |
+| 4-terminal measurement, 3D reconstruction in EIDORS | possible next steps |
+
 ## Hardware files
+
+![3D view of the PCB](docs/figures/pcb_rev5b_3d.png)
 
 ```
 hardware/
